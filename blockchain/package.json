@@ -1,0 +1,17 @@
+{
+  "name": "fairhousing-blockchain",
+  "version": "1.0.0",
+  "description": "Smart contracts and blockchain deployment for FairHousing Ledger",
+  "main": "index.js",
+  "scripts": {
+    "compile": "node scripts/compile.cjs",
+    "deploy": "node scripts/deploy.cjs",
+    "seed": "node scripts/seed.cjs",
+    "verify": "node scripts/verify.cjs",
+    "test": "node test/FairHousingLedger.test.cjs"
+  },
+  "dependencies": {
+    "ethers": "^6.13.0",
+    "solc": "0.8.20"
+  }
+}

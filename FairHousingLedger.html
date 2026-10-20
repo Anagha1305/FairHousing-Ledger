@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FairHousing Ledger</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f4f6f9}
+header{background:#1f3c88;color:#fff;padding:15px;text-align:center}
+.container{display:flex}
+.sidebar{width:240px;background:#263238;color:white;min-height:100vh;padding:10px}
+.sidebar a{display:block;color:white;text-decoration:none;padding:10px;border-bottom:1px solid #455a64}
+.content{flex:1;padding:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.card{background:white;padding:15px;border-radius:8px;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+table{width:100%;border-collapse:collapse;background:white}
+th,td{border:1px solid #ccc;padding:8px}
+th{background:#e8eefc}
+.section{margin-top:25px}
+input,select,textarea{width:100%;padding:8px;margin:5px 0}
+button{padding:8px 14px;background:#1f3c88;color:white;border:none;border-radius:4px}
+pre{background:#222;color:#0f0;padding:10px;overflow:auto}
+.merkle{font-family:monospace;background:white;padding:15px}
+</style>
+</head>
+<body>
+<header>
+<h1>FairHousing Ledger</h1>
+<p>Blockchain + NLP + SDG Housing Transparency Platform</p>
+</header>
+
+<div class="container">
+<div class="sidebar">
+<h3>Modules</h3>
+<a href="#dashboard">Dashboard</a>
+<a href="#properties">Properties</a>
+<a href="#tenants">Tenants</a>
+<a href="#landlords">Landlords</a>
+<a href="#leases">Leases</a>
+<a href="#applications">Applications</a>
+<a href="#complaints">Complaints</a>
+<a href="#nlp">NLP Compliance</a>
+<a href="#blockchain">Blockchain</a>
+<a href="#audit">Audit Trail</a>
+<a href="#sdg">SDG Impact</a>
+</div>
+
+<div class="content">
+
+<section id="dashboard">
+<h2>Dashboard</h2>
+<div class="cards">
+<div class="card"><h3>120</h3><p>Properties</p></div>
+<div class="card"><h3>450</h3><p>Tenants</p></div>
+<div class="card"><h3>80</h3><p>Landlords</p></div>
+<div class="card"><h3>300</h3><p>Active Leases</p></div>
+<div class="card"><h3>18</h3><p>Complaints</p></div>
+<div class="card"><h3>1540</h3><p>Blockchain Blocks</p></div>
+</div>
+</section>
+
+<section id="properties" class="section">
+<h2>Property CRUD</h2>
+<input placeholder="Property ID">
+<input placeholder="Address">
+<input placeholder="City">
+<button>Create Property</button>
+<h3>Mock Dataset</h3>
+<table>
+<tr><th>ID</th><th>Address</th><th>Owner</th><th>Status</th></tr>
+<tr><td>PROP001</td><td>101 Green Street</td><td>LAND001</td><td>Active</td></tr>
+<tr><td>PROP002</td><td>25 Lake View</td><td>LAND002</td><td>Active</td></tr>
+</table>
+</section>
+
+<section id="tenants" class="section">
+<h2>Tenant CRUD</h2>
+<table>
+<tr><th>ID</th><th>Name</th><th>Email</th><th>Income</th></tr>
+<tr><td>TEN001</td><td>Sarah Khan</td><td>sarah@example.com</td><td>60000</td></tr>
+<tr><td>TEN002</td><td>John Smith</td><td>john@example.com</td><td>55000</td></tr>
+</table>
+</section>
+
+<section id="landlords" class="section">
+<h2>Landlord CRUD</h2>
+<table>
+<tr><th>ID</th><th>Name</th><th>Rating</th></tr>
+<tr><td>LAND001</td><td>Michael Realty</td><td>4.8</td></tr>
+<tr><td>LAND002</td><td>Prime Estates</td><td>4.4</td></tr>
+</table>
+</section>
+
+<section id="leases" class="section">
+<h2>Lease Management</h2>
+<table>
+<tr><th>Lease</th><th>Tenant</th><th>Property</th><th>Rent</th></tr>
+<tr><td>LEASE001</td><td>TEN001</td><td>PROP001</td><td>$1200</td></tr>
+<tr><td>LEASE002</td><td>TEN002</td><td>PROP002</td><td>$1500</td></tr>
+</table>
+</section>
+
+<section id="applications" class="section">
+<h2>Rental Applications</h2>
+<table>
+<tr><th>Application</th><th>Tenant</th><th>Status</th></tr>
+<tr><td>APP001</td><td>TEN001</td><td>Approved</td></tr>
+<tr><td>APP002</td><td>TEN002</td><td>Rejected</td></tr>
+</table>
+</section>
+
+<section id="complaints" class="section">
+<h2>Housing Discrimination Tracker</h2>
+<table>
+<tr><th>ID</th><th>Category</th><th>Status</th></tr>
+<tr><td>COMP001</td><td>Religion</td><td>Investigating</td></tr>
+<tr><td>COMP002</td><td>Disability</td><td>Open</td></tr>
+</table>
+</section>
+
+<section id="nlp" class="section">
+<h2>NLP Legal Compliance Analyzer</h2>
+<textarea rows="4">Families with children not allowed.</textarea>
+<button>Analyze</button>
+<pre>
+Risk: HIGH
+Violation: Family Status Discrimination
+Confidence: 96%
+</pre>
+</section>
+
+<section id="blockchain" class="section">
+<h2>Blockchain Explorer</h2>
+<pre>
+Block 1540
+Hash: A7F9B2
+Previous: A7F9B1
+
+Transaction:
+LeaseCreated -> LEASE001
+</pre>
+
+<h3>Merkle Tree</h3>
+<div class="merkle">
+                Root Hash<br>
+              /           \<br>
+        Hash A           Hash B<br>
+        /   \            /    \<br>
+      Tx1  Tx2        Tx3   Tx4
+</div>
+</section>
+
+<section id="audit" class="section">
+<h2>Audit Trail</h2>
+<table>
+<tr><th>Timestamp</th><th>User</th><th>Action</th></tr>
+<tr><td>2026-06-01</td><td>Admin</td><td>Create Lease</td></tr>
+<tr><td>2026-06-03</td><td>Manager</td><td>Update Property</td></tr>
+<tr><td>2026-06-05</td><td>Tenant</td><td>Submit Complaint</td></tr>
+</table>
+</section>
+
+<section id="sdg" class="section">
+<h2>SDG Impact</h2>
+<ul>
+<li>SDG 1 – Reduced housing exploitation</li>
+<li>SDG 5 – Gender equality</li>
+<li>SDG 10 – Reduced inequalities</li>
+<li>SDG 11 – Sustainable cities</li>
+<li>SDG 16 – Justice & transparency</li>
+<li>SDG 17 – Partnerships & governance</li>
+</ul>
+</section>
+
+</div>
+</div>
+</body>
+</html>

@@ -1,0 +1,121 @@
+For FairHousing Ledger, the objective is not only to build a blockchain application but also to teach students:
+
+Complete CRUD operations
+Blockchain fundamentals (blocks, hashes, Merkle Trees)
+Legal compliance using NLP
+Housing discrimination challenges
+Transparency and trust in rental markets
+Multiple SDG goals
+
+1. Problem Statement
+Current Pain Point
+
+Housing markets globally suffer from:
+
+Landlords hiding previous disputes
+Rental discrimination based on:
+Religion
+Race
+Gender
+Marital status
+Disability
+Income class
+Fake rental histories
+Manipulated lease records
+Illegal evictions
+Missing documentation
+Lack of trust between tenants and landlords
+
+Example:
+Tenant A rented a property for 5 years.
+Landlord falsely claims:
+Property damage
+Unpaid rent
+Tenant has no way to prove the actual history.
+
+Similarly:
+Landlord B repeatedly rejects applicants from a particular community.
+Since application records are not auditable, discrimination remains hidden.
+
+2. Why This Problem Is Still Not Fully Solved
+Challenge: Privacy -> Rental data contains personal information
+Fragmented systems -> Every city uses different housing systems
+Legal complexity -> Different housing laws
+Lack of trust -> Parties don't trust centralized databases
+Record tampering -> Documents can be altered
+Cost -> Auditing millions of records is expensive
+Evidence -> Discrimination often hidden
+Historical records -> Data stored in paper forms
+
+3. Proposed Solution
+FairHousing Ledger
+A decentralized housing record platform.
+Features:
+Immutable lease history
+Tenant reputation records
+Landlord reputation records
+Rental dispute history
+AI compliance checks
+Discrimination detection
+Blockchain-backed audit trail
+Merkle Tree integrity validation
+
+4. SDG Mapping
+SDG 1: Reduced housing exploitation
+SDG 5: Gender equality in housing
+SDG 10: Reduced inequalities
+SDG 11: Sustainable cities and communities
+SDG 16: Justice and strong institutions
+SDG 17: Digital governance collaboration
+
+5. Front-End Modules & Mock Datasets
+
+Module 1: Property Registry
+PROP001, 101 Green Street, New York, NY, USA, Apartment, 2, 1, LAND001, Active
+PROP002, 25 Lake View, Chicago, IL, USA, Condo, 3, 2, LAND002, Active
+PROP003, 742 Evergreen Terrace, Springfield, OR, USA, Single Family, 4, 3, LAND001, Active
+PROP004, 12 Maple Avenue, Boston, MA, USA, Studio, 1, 1, LAND002, Active
+PROP005, 88 Sunset Boulevard, Los Angeles, CA, USA, Penthouse, 3, 2.5, LAND001, Active
+
+Module 2: Tenant Management
+TEN001, Sarah Khan, 1992-05-14, sarah.khan@example.com, +1-555-0101, Software Engineer, 60000, Active
+TEN002, John Smith, 1988-11-22, john.smith@example.com, +1-555-0102, Graphic Designer, 55000, Active
+TEN003, Maria Garcia, 1995-02-18, maria.garcia@example.com, +1-555-0103, Healthcare Worker, 48000, Active
+TEN004, David Chen, 1990-08-30, david.chen@example.com, +1-555-0104, Accountant, 72000, Active
+TEN005, Aisha Patel, 1996-04-12, aisha.patel@example.com, +1-555-0105, Teacher, 52000, Active
+
+Module 3: Landlord Management
+LAND001, Michael Realty, michael@realtycorp.com, 4.8, 3, Active
+LAND002, Prime Estates, contact@primeestates.com, 4.4, 2, Active
+LAND003, Horizon Properties, info@horizonprops.com, 3.9, 4, Active
+
+Module 4: Lease Management
+LEASE001, TEN001, PROP001, LAND001, 2026-01-01, 2026-12-31, 1200, 1200, Active
+LEASE002, TEN002, PROP002, LAND002, 2026-02-01, 2027-01-31, 1500, 1500, Active
+LEASE003, TEN003, PROP004, LAND002, 2025-06-01, 2026-05-31, 950, 950, Completed
+LEASE004, TEN004, PROP005, LAND001, 2026-03-01, 2027-02-28, 2200, 2200, Active
+
+Module 5: Rental Applications
+APP001, TEN001, PROP001, 2025-12-10, Approved, 2025-12-15, "Meets credit and income requirements"
+APP002, TEN002, PROP002, 2026-01-05, Approved, 2026-01-10, "Satisfactory background check"
+APP003, TEN005, PROP001, 2026-02-15, Rejected, 2026-02-18, "Income threshold not met"
+APP004, TEN003, PROP003, 2026-03-01, Under Review, null, null
+APP005, TEN002, PROP005, 2026-03-12, Submitted, null, null
+
+Module 6: Housing Discrimination Complaints
+COMP001, TEN001, LAND001, Religion, "Inquiry about religious holiday observance during lease signing", Investigating, 2026-02-10
+COMP002, TEN002, LAND002, Disability, "Refusal to accommodate registered assistance service animal", Open, 2026-02-18
+COMP003, TEN005, LAND001, Family Status, "Landlord stated verbally that units are not suitable for young children", Open, 2026-03-05
+COMP004, TEN003, LAND003, Gender, "Differential deposit terms requested during negotiation", Resolved, 2026-01-20
+
+Module 7: Sample NLP Test Clauses
+Clause 1: "Families with children not allowed in upper floor units." -> Risk: HIGH, Violation: Family Status Discrimination, Confidence: 96%
+Clause 2: "Tenant must pay an arbitrary penalty fee of $5,000 for early termination without recourse." -> Risk: HIGH, Violation: Excessive Penalty Clause, Confidence: 92%
+Clause 3: "Landlord reserves right to enter and evict tenant immediately without written notice." -> Risk: CRITICAL, Violation: Illegal Eviction Provision, Confidence: 98%
+Clause 4: "Standard security deposit of one month rent refundable within 21 days." -> Risk: LOW, Violation: None / Compliant, Confidence: 99%
+
+Blockchain Initial Block Sample:
+Block 1540
+Hash: A7F9B28C349...
+PreviousHash: A7F9B1001E2...
+Transaction: LeaseCreated -> LEASE001

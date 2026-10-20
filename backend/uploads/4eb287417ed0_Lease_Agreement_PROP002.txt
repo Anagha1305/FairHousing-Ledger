@@ -1,0 +1,29 @@
+================================================================================
+                    STATE RESIDENTIAL LEASE AGREEMENT
+================================================================================
+Agreement Reference: LEASE-2026-002
+Document Hash Anchor: SHA-256 Verified
+Jurisdiction: State of Illinois / Cook County
+
+1. PARTIES:
+   Landlord: Apex Urban Rentals LLC (Registry ID: LAND002)
+   Tenant:   Elena Rostova (Registry ID: TEN002)
+
+2. PREMISES:
+   Address:  1204 Elm St, Unit 4B, Chicago, IL 60614
+   Property Registry Code: PROP002
+
+3. TERM & FINANCIAL TERMS:
+   Commencement Date: November 1, 2026
+   Termination Date:  October 31, 2027
+   Monthly Rent:      $1,650.00 USD (Due 1st of each month)
+   Security Deposit:  $1,650.00 USD (Held in insured trust escrow)
+
+4. COVENANTS & FAIR HOUSING STATEMENT:
+   Both parties agree to uphold all provisions of the Fair Housing Act. 
+   Maintenance requests will be serviced within 48 business hours. 
+   Notice to enter premises must be provided at least 24 hours prior.
+
+Digital Signature Hash: 0x4a7e91c83d298fbb0234acfe1882
+Recorded on FairHousing Ledger: 2026-10-01
+================================================================================
