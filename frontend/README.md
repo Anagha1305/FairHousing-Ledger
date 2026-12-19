@@ -1,16 +1,23 @@
-# React + Vite
+# FairHousing Ledger frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This React 19 application uses Vite, React Router, Axios, and Tailwind CSS.
 
-Currently, two official plugins are available:
+## Local development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Install dependencies and start the development server:
 
-## React Compiler
+```powershell
+npm ci
+npm run dev
+```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Vite serves the UI at `http://localhost:5173` and proxies `/api` requests to the FastAPI backend at `http://127.0.0.1:8000`. Start the backend first; setup instructions and environment settings are in the repository [README](../README.md).
 
-## Expanding the Oxlint configuration
+## Available scripts
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+- `npm run dev` — local development server.
+- `npm run build` — production bundle.
+- `npm run lint` — Oxlint checks.
+- `npm run preview` — serve the built bundle locally.
+
+The UI includes role-aware navigation and route guards for usability. The backend remains responsible for authorization and record ownership.

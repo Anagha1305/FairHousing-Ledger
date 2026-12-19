@@ -7,6 +7,7 @@ from datetime import datetime
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from app.database import engine, SessionLocal, Base
+from app.config import settings
 from app.models import (
     User, Landlord, Tenant, Property, Lease, Application,
     Complaint, Document, BlockchainRecord, AuditLog, ComplianceReport
@@ -18,6 +19,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("fairhousing.seed")
 
 def seed():
+    if settings.APP_ENV.lower() == "production":
+        raise RuntimeError("Demo seed data must never be loaded into a production environment")
     logger.info("Initializing database schema...")
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { auditService } from '../services/housingServices'
-import { RefreshCw, Activity, Filter, Clock, User } from 'lucide-react'
+import { RefreshCw, Activity, Clock, User } from 'lucide-react'
 
 const ACTION_COLORS = {
   CREATE: 'bg-green-100 text-green-700',
@@ -14,6 +14,7 @@ const ACTION_COLORS = {
 }
 
 export default function AuditPage() {
+  const [today] = useState(() => new Date().toDateString())
   const [logs, setLogs] = useState([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState('ALL')
@@ -47,7 +48,7 @@ export default function AuditPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Audit Trail</h1>
-          <p className="text-sm text-gray-500 mt-1">Immutable log of all system actions and events</p>
+          <p className="text-sm text-gray-500 mt-1">Recent application audit events (up to 500 records)</p>
         </div>
         <button onClick={load} className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"><RefreshCw size={18}/></button>
       </div>
@@ -55,7 +56,7 @@ export default function AuditPage() {
       <div className="grid grid-cols-4 gap-4">
         {[
           ['Total Events', logs.length, 'text-blue-700'],
-          ['Today', logs.filter(l=>l.created_at && new Date(l.created_at).toDateString()===new Date().toDateString()).length, 'text-green-700'],
+          ['Today', logs.filter(l=>l.timestamp && new Date(l.timestamp).toDateString()===today).length, 'text-green-700'],
           ['Blockchain Commits', logs.filter(l=>l.action==='BLOCKCHAIN_COMMIT').length, 'text-teal-700'],
           ['Compliance Checks', logs.filter(l=>l.action==='COMPLIANCE_CHECK').length, 'text-yellow-700'],
         ].map(([label,val,cls])=>(
@@ -98,7 +99,7 @@ export default function AuditPage() {
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-1">
                         <Clock size={12} className="text-gray-400"/>
-                        <span className="text-xs text-gray-600">{l.created_at ? new Date(l.created_at).toLocaleString() : '—'}</span>
+                        <span className="text-xs text-gray-600">{l.timestamp ? new Date(l.timestamp).toLocaleString() : '—'}</span>
                       </div>
                     </td>
                     <td className="px-4 py-3">

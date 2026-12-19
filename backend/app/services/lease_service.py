@@ -70,6 +70,9 @@ class LeaseService:
             "end_date": data.end_date,
             "monthly_rent": data.monthly_rent,
             "deposit": data.deposit
+            , "broker_code": data.broker_code,
+            "deal_value": data.deal_value,
+            "deal_duration": data.deal_duration
         }
         record_hash = calculate_record_hash(lease_data_dict)
 
@@ -83,6 +86,9 @@ class LeaseService:
             end_date=data.end_date,
             monthly_rent=data.monthly_rent,
             deposit=data.deposit,
+            broker_code=data.broker_code,
+            deal_value=data.deal_value,
+            deal_duration=data.deal_duration,
             status=data.status or "Active",
             document_hash=record_hash
         )

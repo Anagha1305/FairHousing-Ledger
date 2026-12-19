@@ -1,18 +1,20 @@
 from typing import List, Optional
 from datetime import datetime
 from sqlalchemy.orm import Session
-from app.models import Application
+from app.models import Application, Property, PurchaseTransaction
 from app.schemas import ApplicationCreate, ApplicationUpdate
 from app.audit.service import log_audit_event
 
 class ApplicationService:
     @staticmethod
-    def get_all(db: Session, tenant_id: Optional[str] = None, property_id: Optional[str] = None, status: Optional[str] = None) -> List[Application]:
+    def get_all(db: Session, tenant_id: Optional[str] = None, property_id: Optional[str] = None, status: Optional[str] = None, property_ids: Optional[list[str]] = None) -> List[Application]:
         query = db.query(Application)
         if tenant_id:
             query = query.filter(Application.tenant_id == tenant_id)
         if property_id:
             query = query.filter(Application.property_id == property_id)
+        if property_ids is not None:
+            query = query.filter(Application.property_id.in_(property_ids)) if property_ids else query.filter(Application.id == -1)
         if status:
             query = query.filter(Application.status == status)
         return query.order_by(Application.created_at.desc()).all()
@@ -27,6 +29,7 @@ class ApplicationService:
             application_id=data.application_id,
             tenant_id=data.tenant_id,
             property_id=data.property_id,
+            request_type=data.request_type or "Rent",
             application_date=data.application_date,
             status=data.status or "Submitted",
             decision_date=data.decision_date,
@@ -64,6 +67,20 @@ class ApplicationService:
         app.decision_date = datetime.utcnow().strftime("%Y-%m-%d")
         if reason:
             app.decision_reason = reason
+
+        if new_status == "Approved" and app.request_type == "Buy":
+            existing = db.query(PurchaseTransaction).filter(PurchaseTransaction.application_id == app.application_id).first()
+            prop = db.query(Property).filter(Property.property_id == app.property_id).first()
+            if not existing and prop and prop.sale_price is not None and prop.owner_id:
+                db.add(PurchaseTransaction(
+                    transaction_id=f"SALE-{app.application_id}",
+                    application_id=app.application_id,
+                    property_id=prop.property_id,
+                    tenant_id=app.tenant_id,
+                    landlord_id=prop.owner_id,
+                    sale_price=prop.sale_price,
+                    status="Payment Due",
+                ))
 
         db.commit()
         db.refresh(app)

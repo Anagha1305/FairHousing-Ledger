@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import User
+from app.models import User, Tenant, Landlord
 from app.schemas import UserLogin, UserRegister, UserResponse, TokenResponse
 from app.auth.jwt import hash_password, verify_password, create_access_token
 from app.auth.security import get_current_user
@@ -27,6 +27,15 @@ def register(data: UserRegister, db: Session = Depends(get_db)):
         is_active=True
     )
     db.add(new_user)
+    if role == "TENANT" and not db.query(Tenant).filter(Tenant.tenant_id == f"TEN-{data.username}").first():
+        db.add(Tenant(
+            tenant_id=f"TEN-{data.username}",
+            name=data.full_name or data.username,
+            email=data.email,
+            status="Active"
+        ))
+    if role == "LANDLORD" and not db.query(Landlord).filter(Landlord.landlord_id == f"LAND-{data.username}").first():
+        db.add(Landlord(landlord_id=f"LAND-{data.username}", name=data.full_name or data.username, contact=data.email, status="Active"))
     db.commit()
     db.refresh(new_user)
 

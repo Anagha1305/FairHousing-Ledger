@@ -22,6 +22,9 @@ blockchain/cache/
 # Logs and local databases
 *.log
 *.sqlite3
+*.db
+backend/legal_embeddings_cache.json
+backend/legal_embeddings_cache.json.tmp
 coverage/
 
 # Editor and OS files

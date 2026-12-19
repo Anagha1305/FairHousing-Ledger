@@ -1,4 +1,7 @@
 import logging
+import io
+import zipfile
+import xml.etree.ElementTree as ET
 from typing import Dict, Any, Optional
 from app.nlp.rules import analyze_with_rules
 from app.config import settings
@@ -29,7 +32,7 @@ def get_hf_pipeline():
         logger.info(f"Hugging Face local weight load bypassed/unavailable ({e}). Using robust deterministic rule engine fallback.")
         return None
 
-def analyze_housing_text(text: str) -> Dict[str, Any]:
+def analyze_housing_text(text: str, use_transformer: bool = True) -> Dict[str, Any]:
     """
     Main NLP entry point.
     PRIMARY: Hugging Face transformer enhancement + classification.
@@ -38,24 +41,9 @@ def analyze_housing_text(text: str) -> Dict[str, Any]:
     # First, run the deterministic legal rules engine (guaranteed accuracy on statutory phrasing)
     rule_results = analyze_with_rules(text)
 
-    # Check if Hugging Face model is available
-    hf_pipe = get_hf_pipeline()
-    model_name = "Deterministic Rule-Based Legal Engine (Fallback Mode)"
-
-    if hf_pipe:
-        try:
-            # Run text through transformer to evaluate sentiment/toxicity/polarity
-            hf_res = hf_pipe(text[:512]) # Truncate to max tokens
-            model_name = f"Hugging Face ({settings.HF_MODEL_NAME}) + Legal Knowledge Base"
-            # If transformer flags high negative sentiment and violations exist, enhance confidence
-            if hf_res and isinstance(hf_res, list) and len(hf_res) > 0:
-                top = hf_res[0]
-                if top.get("label") == "NEGATIVE" and rule_results["risk"] in ["HIGH", "CRITICAL"]:
-                    rule_results["confidence"] = min(0.99, rule_results["confidence"] + 0.02)
-        except Exception as e:
-            logger.warning(f"Error during Hugging Face inference: {e}")
-
-    rule_results["model_used"] = model_name
+    # Sentiment polarity is not legal reasoning and is intentionally not used as evidence.
+    rule_results["model_used"] = "Deterministic Rule-Based Legal Engine"
+    rule_results["provider"] = "Rule-based fallback"
     rule_results["disclaimer"] = "AI-generated compliance screening for educational and decision-support purposes. Requires human/legal review."
     return rule_results
 
@@ -78,3 +66,25 @@ def extract_text_from_file(file_path: str, mime_type: Optional[str] = None) -> s
     else:
         with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
             return f.read()
+
+def extract_text_from_upload(filename: str, content: bytes) -> str:
+    """Extract readable text from supported compliance uploads without saving a temp file."""
+    extension = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if extension == "pdf":
+        try:
+            import pypdf
+            reader = pypdf.PdfReader(io.BytesIO(content))
+            return "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+        except Exception as exc:
+            raise ValueError("The PDF could not be read. Please upload a valid, text-based PDF.") from exc
+    if extension == "docx":
+        try:
+            with zipfile.ZipFile(io.BytesIO(content)) as archive:
+                root = ET.fromstring(archive.read("word/document.xml"))
+            ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+            return "\n".join("".join(node.itertext()) for node in root.findall(".//w:p", ns)).strip()
+        except (KeyError, zipfile.BadZipFile, ET.ParseError) as exc:
+            raise ValueError("The DOCX file could not be read. Please upload a valid Word document.") from exc
+    if extension == "txt":
+        return content.decode("utf-8-sig", errors="replace").strip()
+    raise ValueError("Unsupported file type. Upload a PDF, DOCX, or TXT file.")

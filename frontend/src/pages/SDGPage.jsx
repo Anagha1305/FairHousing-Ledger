@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { sdgService, analyticsService } from '../services/housingServices'
-import { RefreshCw, Globe, Target, TrendingUp, Award, Info } from 'lucide-react'
+import { RefreshCw, Globe, Award, Info } from 'lucide-react'
 
 const SDG_GOALS = [
   {
@@ -10,9 +10,9 @@ const SDG_GOALS = [
     bg: 'bg-red-50',
     border: 'border-red-200',
     icon: '🏚️',
-    description: 'Ensuring affordable housing access prevents housing cost burden that pushes families into poverty.',
+    description: 'Lease and payment records can help people organize housing information; this prototype does not measure affordability outcomes.',
     metric_key: 'tenants_registered',
-    metric_label: 'Low-income tenants with housing records',
+    metric_label: 'Tenant records',
   },
   {
     number: 10,
@@ -21,9 +21,9 @@ const SDG_GOALS = [
     bg: 'bg-pink-50',
     border: 'border-pink-200',
     icon: '⚖️',
-    description: 'Discrimination detection and transparent decision tracking helps identify and reduce housing inequalities.',
-    metric_key: 'complaints_resolved',
-    metric_label: 'Discrimination complaints tracked',
+    description: 'Complaint and application records support review; this prototype does not measure changes in discrimination.',
+    metric_key: 'complaints_open',
+    metric_label: 'Open complaint records',
   },
   {
     number: 11,
@@ -32,9 +32,9 @@ const SDG_GOALS = [
     bg: 'bg-orange-50',
     border: 'border-orange-200',
     icon: '🏙️',
-    description: 'Verifiable rental histories enable sustainable housing ecosystems with trust between landlords and tenants.',
+    description: 'The app organizes property records; it does not assess city-wide housing access or sustainability.',
     metric_key: 'properties_registered',
-    metric_label: 'Properties in verified registry',
+    metric_label: 'Active property records',
   },
   {
     number: 16,
@@ -43,9 +43,9 @@ const SDG_GOALS = [
     bg: 'bg-blue-50',
     border: 'border-blue-200',
     icon: '🏛️',
-    description: 'Blockchain-anchored tamper-proof records support accountable housing governance and legal transparency.',
+    description: 'Hash and ledger tools support integrity checks; no record system can establish the truth of its source data by itself.',
     metric_key: 'blockchain_records',
-    metric_label: 'Immutable records on ledger',
+    metric_label: 'Ledger records',
   },
   {
     number: 17,
@@ -54,9 +54,9 @@ const SDG_GOALS = [
     bg: 'bg-navy-50',
     border: 'border-slate-200',
     icon: '🤝',
-    description: 'Open data architecture and API-first design enable integration with government and NGO systems.',
+    description: 'The API provides integration points; no government or NGO integrations are configured in this prototype.',
     metric_key: 'compliance_checks',
-    metric_label: 'Compliance analyses performed',
+    metric_label: 'High-risk screening reports',
   },
 ]
 
@@ -82,10 +82,10 @@ export default function SDGPage() {
 
   const getMetricValue = (key) => {
     if (!metrics) return '—'
-    const m = metrics
+    const m = metrics.metrics || metrics
     const map = {
       tenants_registered: m.registeredTenants ?? m.total_tenants,
-      complaints_resolved: m.openComplaints ?? m.open_complaints,
+      complaints_open: m.openComplaints ?? m.open_complaints,
       properties_registered: m.totalProperties ?? m.total_properties,
       blockchain_records: m.blockchainBlocks ?? m.blockchain_blocks,
       compliance_checks: m.complianceViolations ?? m.compliance_violations,
@@ -97,8 +97,8 @@ export default function SDGPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">SDG Impact Tracking</h1>
-          <p className="text-sm text-gray-500 mt-1">Measuring contribution to United Nations Sustainable Development Goals</p>
+          <h1 className="text-2xl font-bold text-gray-900">SDG Activity Context</h1>
+            <p className="text-sm text-gray-500 mt-1">{sdgData?.summary || 'Prototype capabilities and system counts related to selected goals'}</p>
         </div>
         <button onClick={load} className="p-2 text-gray-500 hover:bg-gray-100 rounded-lg"><RefreshCw size={18}/></button>
       </div>
@@ -111,13 +111,12 @@ export default function SDGPage() {
               <span className="text-lg font-bold">UN Sustainable Development Goals</span>
             </div>
             <p className="text-blue-200 text-sm max-w-xl">
-              FairHousing Ledger contributes to multiple SDGs by creating transparent, verifiable, and equitable housing infrastructure. 
-              The following metrics represent system activity as indirect indicators of potential impact.
+              The project has features related to several SDGs. The counts below describe app activity and do not show social outcomes.
             </p>
           </div>
           <div className="text-right">
             <p className="text-4xl font-bold">5</p>
-            <p className="text-blue-300 text-sm">SDGs Addressed</p>
+            <p className="text-blue-300 text-sm">Goals referenced</p>
           </div>
         </div>
         <div className="mt-4 flex items-start gap-2 bg-white/10 rounded-lg p-3">
@@ -151,15 +150,15 @@ export default function SDGPage() {
                 </div>
               </div>
               <div className="flex flex-col items-end gap-2">
-                <span className="text-xs bg-white border border-gray-200 text-gray-600 px-3 py-1 rounded-full">Active</span>
+            <span className="text-xs bg-white border border-gray-200 text-gray-600 px-3 py-1 rounded-full">Prototype module</span>
               </div>
             </div>
 
             <div className="mt-4 border-t border-white/50 pt-4 grid grid-cols-3 gap-4">
               {goal.number === 1 && [
-                ['Transparent Records', 'Rental histories are verifiable and tamper-proof'],
-                ['Fair Documentation', 'All tenants get equal opportunity to establish housing history'],
-                ['Eviction Protection', 'Illegal eviction attempts are logged and auditable'],
+                ['Document integrity', 'File hashes can be compared to check whether a document changed'],
+                ['Housing records', 'Tenant and lease information can be organized in one workspace'],
+                ['Lease events', 'Move-out and termination requests can be recorded'],
               ].map(([title, desc]) => (
                 <div key={title} className="bg-white/60 rounded-lg p-3">
                   <p className="text-xs font-semibold text-gray-700">{title}</p>
@@ -167,9 +166,9 @@ export default function SDGPage() {
                 </div>
               ))}
               {goal.number === 10 && [
-                ['Discrimination Tracking', 'All discrimination complaints are logged with audit trails'],
-                ['Decision Transparency', 'Application decisions include documented reasons'],
-                ['AI Bias Detection', 'NLP flags potentially discriminatory language in leases'],
+                ['Complaint records', 'Housing concerns can be recorded for follow-up'],
+                ['Decision notes', 'Application records can include a review reason'],
+                ['Language screening', 'Rules and optional AI can flag lease wording for human review'],
               ].map(([title, desc]) => (
                 <div key={title} className="bg-white/60 rounded-lg p-3">
                   <p className="text-xs font-semibold text-gray-700">{title}</p>
@@ -177,9 +176,9 @@ export default function SDGPage() {
                 </div>
               ))}
               {goal.number === 11 && [
-                ['Property Registry', 'Verified property registry builds trust in housing market'],
-                ['Lease Tracking', 'Complete lease lifecycle management for all parties'],
-                ['Open Standards', 'API-first architecture enables city-wide integration'],
+                ['Property records', 'Listings and property details can be maintained in the app'],
+                ['Lease tracking', 'Lease dates and status can be recorded'],
+                ['API', 'The backend provides endpoints for future integrations'],
               ].map(([title, desc]) => (
                 <div key={title} className="bg-white/60 rounded-lg p-3">
                   <p className="text-xs font-semibold text-gray-700">{title}</p>
@@ -187,9 +186,9 @@ export default function SDGPage() {
                 </div>
               ))}
               {goal.number === 16 && [
-                ['Immutable Records', 'Blockchain-anchored records cannot be altered retroactively'],
-                ['Full Audit Trail', 'Every action is logged with timestamps and user identity'],
-                ['Tamper Detection', 'Merkle tree proofs detect any unauthorized modifications'],
+                ['Hash ledger', 'Recorded hashes support integrity comparisons'],
+                ['Audit events', 'Selected app actions are logged with timestamps and user identity'],
+                ['Merkle proofs', 'Proofs can be checked against the root produced by the current records'],
               ].map(([title, desc]) => (
                 <div key={title} className="bg-white/60 rounded-lg p-3">
                   <p className="text-xs font-semibold text-gray-700">{title}</p>
@@ -197,9 +196,9 @@ export default function SDGPage() {
                 </div>
               ))}
               {goal.number === 17 && [
-                ['Open APIs', 'REST APIs allow government and NGO system integration'],
-                ['Data Portability', 'Standard data formats enable cross-system sharing'],
-                ['Open Source Ready', 'Architecture designed for community contribution'],
+                ['REST API', 'JSON endpoints are available for future connected services'],
+                ['Structured data', 'Records use common JSON and SQL data structures'],
+                ['Integration work', 'External agency connections still need to be built and assessed'],
               ].map(([title, desc]) => (
                 <div key={title} className="bg-white/60 rounded-lg p-3">
                   <p className="text-xs font-semibold text-gray-700">{title}</p>
@@ -218,10 +217,10 @@ export default function SDGPage() {
         </h2>
         <div className="grid grid-cols-4 gap-4">
           {[
-            ['Properties', (metrics?.totalProperties ?? metrics?.total_properties) ?? '—', 'in verified registry'],
-            ['Tenants', (metrics?.registeredTenants ?? metrics?.total_tenants) ?? '—', 'with housing records'],
-            ['Blockchain Records', (metrics?.blockchainBlocks ?? metrics?.blockchain_blocks) ?? '—', 'immutable entries'],
-            ['Compliance Checks', (metrics?.complianceViolations ?? metrics?.compliance_violations) ?? '—', 'violations flagged'],
+            ['Properties', (metrics?.metrics?.totalProperties ?? metrics?.totalProperties ?? metrics?.total_properties) ?? '—', 'registered records'],
+            ['Tenants', (metrics?.metrics?.registeredTenants ?? metrics?.registeredTenants ?? metrics?.total_tenants) ?? '—', 'registered records'],
+            ['Ledger Records', (metrics?.metrics?.blockchainBlocks ?? metrics?.blockchainBlocks ?? metrics?.blockchain_blocks) ?? '—', 'record count'],
+            ['High Risk Reports', (metrics?.metrics?.complianceViolations ?? metrics?.complianceViolations ?? metrics?.compliance_violations) ?? '—', 'screening reports flagged'],
           ].map(([label, val, sub]) => (
             <div key={label} className="text-center p-4 bg-gray-50 rounded-xl">
               <p className="text-3xl font-bold text-blue-800">{loading ? '…' : val}</p>

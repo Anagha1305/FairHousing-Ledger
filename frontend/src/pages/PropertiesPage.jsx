@@ -1,12 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Search, Edit2, Trash2, Building, MapPin, Bed, Bath, User } from 'lucide-react';
-import { propertyService, landlordService } from '../services/housingServices';
+import { propertyService, landlordService, brokerService, purchaseIntentService, purchaseTransactionService } from '../services/housingServices';
 import { StatusBadge } from '../components/StatusBadge';
 import { Modal, ConfirmDialog } from '../components/Modal';
+import { useAuth } from '../context/AuthContext';
 
 export const PropertiesPage = () => {
+  const { user } = useAuth();
   const [properties, setProperties] = useState([]);
   const [landlords, setLandlords] = useState([]);
+  const [brokers, setBrokers] = useState([]);
+  const [purchaseIntents, setPurchaseIntents] = useState([]);
+  const [saleTransactions, setSaleTransactions] = useState([]);
+  const [purchaseForm, setPurchaseForm] = useState({ city: '', state: '', property_type: '', max_budget: '', notes: '' });
+  const [purchaseError, setPurchaseError] = useState('');
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -25,9 +32,15 @@ export const PropertiesPage = () => {
     state: '',
     country: 'USA',
     property_type: 'Apartment',
+    listing_type: 'Rent',
+    monthly_rent_price: '',
+    sale_price: '',
     bedrooms: 2,
     bathrooms: 1.0,
     owner_id: 'LAND001',
+    broker_code: '',
+    deal_value: '',
+    deal_duration: '',
     status: 'Active',
   });
 
@@ -38,6 +51,11 @@ export const PropertiesPage = () => {
       setProperties(res.data || res);
       const lRes = await landlordService.getAll();
       setLandlords(lRes.data || lRes);
+      const bRes = await brokerService.list(); setBrokers(bRes.data || []);
+      if (user?.role === 'LANDLORD') {
+        const [me, intents, sales] = await Promise.all([landlordService.getMe(), purchaseIntentService.list(), purchaseTransactionService.list()]);
+        setFormData(prev => ({ ...prev, owner_id: me.data.landlord_id })); setPurchaseIntents(intents.data || []); setSaleTransactions(sales.data || []);
+      }
     } catch (err) {
       console.error('Error fetching properties:', err);
     } finally {
@@ -54,6 +72,20 @@ export const PropertiesPage = () => {
     loadProperties();
   };
 
+  const handlePurchaseIntent = async (e) => {
+    e.preventDefault(); setPurchaseError('');
+    try {
+      await purchaseIntentService.create({ ...purchaseForm, max_budget: purchaseForm.max_budget ? Number(purchaseForm.max_budget) : null });
+      setPurchaseForm({ city: '', state: '', property_type: '', max_budget: '', notes: '' });
+      const refreshed = await purchaseIntentService.list(); setPurchaseIntents(refreshed.data || []);
+    } catch (err) { setPurchaseError(err.response?.data?.detail || 'Could not save purchase interest.'); }
+  };
+
+  const closeSale = async (id) => {
+    try { await purchaseTransactionService.close(id); const result = await purchaseTransactionService.list(); setSaleTransactions(result.data || []); loadProperties(); }
+    catch (err) { alert(err.response?.data?.detail || 'Could not close sale') }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     try {
@@ -67,9 +99,15 @@ export const PropertiesPage = () => {
         state: '',
         country: 'USA',
         property_type: 'Apartment',
+        listing_type: 'Rent',
+        monthly_rent_price: '',
+        sale_price: '',
         bedrooms: 2,
         bathrooms: 1.0,
         owner_id: 'LAND001',
+        broker_code: '',
+        deal_value: '',
+        deal_duration: '',
         status: 'Active',
       });
     } catch (err) {
@@ -108,9 +146,15 @@ export const PropertiesPage = () => {
       state: prop.state,
       country: prop.country,
       property_type: prop.property_type,
+      listing_type: prop.listing_type === 'Sell' ? 'Sell' : 'Rent',
+      monthly_rent_price: prop.monthly_rent_price ?? '',
+      sale_price: prop.sale_price ?? '',
       bedrooms: prop.bedrooms,
       bathrooms: prop.bathrooms,
       owner_id: prop.owner_id,
+      broker_code: prop.broker_code || '',
+      deal_value: prop.deal_value ?? '',
+      deal_duration: prop.deal_duration || '',
       status: prop.status,
     });
     setEditModalOpen(true);
@@ -127,9 +171,7 @@ export const PropertiesPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Property Registry</h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Registered residential dwellings with immutable ownership history. Soft deletes preserve ledger auditability.
-          </p>
+          <p className="text-xs text-slate-500 mt-1">Register a property, assign its owner and broker, then choose whether you want to rent, buy, or sell it.</p>
         </div>
         <button
           onClick={() => {
@@ -140,9 +182,13 @@ export const PropertiesPage = () => {
           className="inline-flex items-center space-x-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold shadow-xs transition-colors"
         >
           <Plus className="w-4 h-4" />
-          <span>Register New Property</span>
+          <span>{user?.role === 'LANDLORD' ? 'Add My Property' : 'Register New Property'}</span>
         </button>
       </div>
+
+      {user?.role === 'LANDLORD' && <section className="grid gap-4 lg:grid-cols-[1fr_1.2fr]"><form onSubmit={handlePurchaseIntent} className="space-y-3 rounded-xl border border-violet-200 bg-white p-5"><div><h2 className="font-semibold text-slate-900">Looking to buy?</h2><p className="mt-1 text-xs text-slate-500">Save your purchase criteria separately from properties you rent or sell.</p></div><div className="grid grid-cols-2 gap-3"><label className="text-xs font-medium text-slate-600">City<input required value={purchaseForm.city} onChange={e => setPurchaseForm({ ...purchaseForm, city: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label><label className="text-xs font-medium text-slate-600">State<input value={purchaseForm.state} onChange={e => setPurchaseForm({ ...purchaseForm, state: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label></div><div className="grid grid-cols-2 gap-3"><label className="text-xs font-medium text-slate-600">Property type<select value={purchaseForm.property_type} onChange={e => setPurchaseForm({ ...purchaseForm, property_type: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm"><option value="">Any type</option>{['Apartment','Condo','Single Family','Studio','Penthouse'].map(v => <option key={v}>{v}</option>)}</select></label><label className="text-xs font-medium text-slate-600">Maximum budget<input type="number" min="0" value={purchaseForm.max_budget} onChange={e => setPurchaseForm({ ...purchaseForm, max_budget: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label></div><label className="block text-xs font-medium text-slate-600">Notes<textarea value={purchaseForm.notes} onChange={e => setPurchaseForm({ ...purchaseForm, notes: e.target.value })} rows={2} className="mt-1 w-full rounded-lg border px-3 py-2 text-sm" /></label>{purchaseError && <p className="text-xs text-rose-600">{purchaseError}</p>}<button className="rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800">Save purchase interest</button></form><div className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-semibold text-slate-900">Your purchase interests</h2><div className="mt-3 space-y-2">{purchaseIntents.map(i => <div key={i.intent_id} className="flex flex-wrap justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm"><span className="font-medium text-slate-800">{i.city}{i.state ? ', ' + i.state : ''} · {i.property_type || 'Any type'}</span><span className="text-slate-500">{i.max_budget ? 'Up to $' + Number(i.max_budget).toLocaleString() : 'No budget set'}</span></div>)}{purchaseIntents.length === 0 && <p className="py-6 text-center text-sm text-slate-400">No purchase interests saved.</p>}</div></div></section>}
+
+      {user?.role === 'LANDLORD' && saleTransactions.some(t => t.status === 'Payment Submitted') && <section className="rounded-xl border border-emerald-200 bg-white p-5"><h2 className="font-semibold text-slate-900">Sale closings</h2><p className="mt-1 text-xs text-slate-500">Review the tenant’s offline payment reference, then record the sale as closed.</p><div className="mt-3 space-y-2">{saleTransactions.filter(t => t.status === 'Payment Submitted').map(t => <div key={t.transaction_id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-50 px-4 py-3"><div><p className="text-sm font-semibold text-slate-800">{properties.find(p => p.property_id === t.property_id)?.address || t.property_id} · ${Number(t.sale_price).toLocaleString()}</p><p className="text-xs text-slate-600">Tenant: {t.tenant_id} · Payment reference: {t.payment_reference}</p></div><button onClick={() => closeSale(t.transaction_id)} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-semibold text-white">Confirm and close sale</button></div>)}</div></section>}
 
       {/* Search & Filter Bar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -180,6 +226,8 @@ export const PropertiesPage = () => {
                 <th className="py-3 px-4">Property ID</th>
                 <th className="py-3 px-4">Address & Location</th>
                 <th className="py-3 px-4">Type</th>
+                <th className="py-3 px-4">Landlord action</th>
+                <th className="py-3 px-4">Asking price</th>
                 <th className="py-3 px-4">Bed / Bath</th>
                 <th className="py-3 px-4">Owner / Landlord</th>
                 <th className="py-3 px-4">Status</th>
@@ -189,13 +237,13 @@ export const PropertiesPage = () => {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-10 text-slate-400">
+                  <td colSpan="9" className="text-center py-10 text-slate-400">
                     Loading property records from database...
                   </td>
                 </tr>
               ) : properties.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-10 text-slate-400">
+                  <td colSpan="9" className="text-center py-10 text-slate-400">
                     No property records found matching your filter criteria.
                   </td>
                 </tr>
@@ -211,6 +259,8 @@ export const PropertiesPage = () => {
                       </div>
                     </td>
                     <td className="py-3 px-4">{p.property_type}</td>
+                    <td className="py-3 px-4"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">{p.listing_type === 'Sell' ? 'Sell' : 'Rent'}</span></td>
+                    <td className="py-3 px-4">{p.listing_type === 'Sell' ? (p.sale_price ? '$' + Number(p.sale_price).toLocaleString() : '—') : (p.monthly_rent_price ? '$' + Number(p.monthly_rent_price).toLocaleString() + '/mo' : '—')}</td>
                     <td className="py-3 px-4">
                       <div className="flex items-center space-x-3 text-slate-500">
                         <span className="flex items-center space-x-1">
@@ -267,6 +317,8 @@ export const PropertiesPage = () => {
               placeholder="e.g. PROP006"
             />
           </div>
+          <div><label className="block font-medium text-slate-700 mb-1">Listing type</label><select value={formData.listing_type || 'Rent'} onChange={e => setFormData({ ...formData, listing_type: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"><option value="Rent">Rent this property</option><option value="Sell">Sell this property</option></select><p className="mt-1 text-[11px] text-slate-500">Use the separate “Looking to buy?” form to save a purchase interest.</p></div>
+          {formData.listing_type === 'Sell' ? <label className="block font-medium text-slate-700">Sale price ($)<input type="number" min="0" value={formData.sale_price ?? ''} onChange={e => setFormData({ ...formData, sale_price: e.target.value ? Number(e.target.value) : null })} className="mt-1 w-full rounded-lg border bg-slate-50 px-3 py-2" /></label> : <label className="block font-medium text-slate-700">Monthly rent ($)<input type="number" min="0" value={formData.monthly_rent_price ?? ''} onChange={e => setFormData({ ...formData, monthly_rent_price: e.target.value ? Number(e.target.value) : null })} className="mt-1 w-full rounded-lg border bg-slate-50 px-3 py-2" /></label>}
           <div>
             <label className="block font-medium text-slate-700 mb-1">Street Address</label>
             <input
@@ -339,20 +391,14 @@ export const PropertiesPage = () => {
               />
             </div>
           </div>
-          <div>
+          {user?.role === 'LANDLORD' ? <div className="rounded-lg border border-emerald-100 bg-emerald-50 px-3 py-3 text-xs text-emerald-800">This property will be registered to your landlord account.</div> : <div>
             <label className="block font-medium text-slate-700 mb-1">Landlord / Owner</label>
-            <select
-              value={formData.owner_id}
-              onChange={(e) => setFormData({ ...formData, owner_id: e.target.value })}
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"
-            >
-              {landlords.map((l) => (
-                <option key={l.landlord_id} value={l.landlord_id}>
-                  {l.name} ({l.landlord_id})
-                </option>
-              ))}
-            </select>
+            <select value={formData.owner_id} onChange={(e) => setFormData({ ...formData, owner_id: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800">{landlords.map((l) => <option key={l.landlord_id} value={l.landlord_id}>{l.name} ({l.landlord_id})</option>)}</select>
+          </div>}
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block font-medium text-slate-700">Broker / broker code<select value={formData.broker_code || ''} onChange={e => setFormData({ ...formData, broker_code: e.target.value })} className="mt-1 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg"><option value="">No broker</option>{brokers.map(b => <option key={b.broker_code} value={b.broker_code}>{b.name} ({b.broker_code})</option>)}</select></label>
           </div>
+          <div className="grid grid-cols-2 gap-3"><label className="block font-medium text-slate-700">Deal value (%)<input type="number" min="0" step="0.1" value={formData.deal_value ?? ''} onChange={e => setFormData({ ...formData, deal_value: e.target.value ? Number(e.target.value) : null })} className="mt-1 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg" /></label><label className="block font-medium text-slate-700">Deal duration<input value={formData.deal_duration || ''} onChange={e => setFormData({ ...formData, deal_duration: e.target.value })} className="mt-1 w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg" placeholder="e.g. 1 month" /></label></div>
           <div className="flex justify-end space-x-3 pt-3">
             <button
               type="button"
@@ -408,6 +454,10 @@ export const PropertiesPage = () => {
               </select>
             </div>
           </div>
+          <div><label className="block font-medium text-slate-700 mb-1">Listing type</label><select value={formData.listing_type || 'Rent'} onChange={e => setFormData({ ...formData, listing_type: e.target.value })} className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-slate-800"><option value="Rent">Rent this property</option><option value="Sell">Sell this property</option></select></div>
+          {formData.listing_type === 'Sell' ? <label className="block font-medium text-slate-700">Sale price ($)<input type="number" min="0" value={formData.sale_price ?? ''} onChange={e => setFormData({ ...formData, sale_price: e.target.value ? Number(e.target.value) : null })} className="mt-1 w-full rounded-lg border bg-slate-50 px-3 py-2" /></label> : <label className="block font-medium text-slate-700">Monthly rent ($)<input type="number" min="0" value={formData.monthly_rent_price ?? ''} onChange={e => setFormData({ ...formData, monthly_rent_price: e.target.value ? Number(e.target.value) : null })} className="mt-1 w-full rounded-lg border bg-slate-50 px-3 py-2" /></label>}
+          <div className="grid grid-cols-2 gap-3"><label className="block font-medium text-slate-700">Owner / Landlord<select value={formData.owner_id || ''} onChange={e => setFormData({ ...formData, owner_id: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">{landlords.map(l => <option key={l.landlord_id} value={l.landlord_id}>{l.name} ({l.landlord_id})</option>)}</select></label><label className="block font-medium text-slate-700">Broker code<select value={formData.broker_code || ''} onChange={e => setFormData({ ...formData, broker_code: e.target.value })} className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><option value="">No broker</option>{brokers.map(b => <option key={b.broker_code} value={b.broker_code}>{b.name} ({b.broker_code})</option>)}</select></label></div>
+          <div className="grid grid-cols-2 gap-3"><label className="block font-medium text-slate-700">Broker deal value (%)<input type="number" min="0" step="0.1" value={formData.deal_value ?? ''} onChange={e => setFormData({ ...formData, deal_value: e.target.value ? Number(e.target.value) : null })} className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" /></label><label className="block font-medium text-slate-700">Broker deal duration<input value={formData.deal_duration || ''} onChange={e => setFormData({ ...formData, deal_duration: e.target.value })} placeholder="e.g. 1 month" className="mt-1 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2" /></label></div>
           <div className="flex justify-end space-x-3 pt-3">
             <button
               type="button"

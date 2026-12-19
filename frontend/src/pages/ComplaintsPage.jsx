@@ -1,18 +1,18 @@
 import { useState, useEffect } from 'react'
-import { complaintService, tenantService, propertyService } from '../services/housingServices'
+import { complaintService, tenantService } from '../services/housingServices'
 import StatusBadge from '../components/StatusBadge'
 import { Modal } from '../components/Modal'
-import { Plus, Search, Edit, RefreshCw, AlertTriangle, Shield } from 'lucide-react'
+import { Plus, Search, Edit, RefreshCw } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
-const EMPTY = { complainant_id: '', respondent_type: 'LANDLORD', property_id: '', description: '', category: 'DISCRIMINATION', status: 'OPEN', risk_level: 'MEDIUM' }
+const EMPTY = { complainant_id: '', description: '', category: 'DISCRIMINATION', status: 'Open' }
 
 const CATEGORIES = ['DISCRIMINATION','MAINTENANCE','HARASSMENT','ILLEGAL_EVICTION','LEASE_VIOLATION','PRIVACY','OTHER']
-const RISK_COLORS = { HIGH: 'bg-red-100 text-red-700', MEDIUM: 'bg-yellow-100 text-yellow-700', LOW: 'bg-green-100 text-green-700' }
 
 export default function ComplaintsPage() {
+  const { user } = useAuth()
   const [complaints, setComplaints] = useState([])
   const [tenants, setTenants] = useState([])
-  const [properties, setProperties] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [catFilter, setCatFilter] = useState('ALL')
@@ -25,21 +25,20 @@ export default function ComplaintsPage() {
   const load = async () => {
     setLoading(true)
     try {
-      const [cr, tr, pr] = await Promise.all([
+      const canManage = ['ADMIN', 'MANAGER', 'AUDITOR'].includes(user?.role)
+      const [cr, tr] = await Promise.all([
         complaintService.list().catch(() => ({ data: [] })),
-        tenantService.list().catch(() => ({ data: [] })),
-        propertyService.list().catch(() => ({ data: [] }))
+        (canManage ? tenantService.list() : user?.role === 'TENANT' ? tenantService.getMe().then(r => ({ data: [r.data] })) : Promise.resolve({ data: [] })).catch(() => ({ data: [] }))
       ])
       setComplaints(cr.data || [])
       setTenants(tr.data || [])
-      setProperties(pr.data || [])
     } catch {
       setComplaints([])
     }
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [user?.role])
 
   const filtered = complaints.filter(c => {
     const s = search.toLowerCase()
@@ -57,14 +56,8 @@ export default function ComplaintsPage() {
     return found ? `${found.name} (${found.tenant_id || found.id})` : String(id)
   }
 
-  const propAddr = (id) => {
-    if (!id) return '—'
-    const found = properties.find(p => p.property_id === id || String(p.id) === String(id))
-    return found ? `${found.address} (${found.property_id || found.id})` : String(id)
-  }
-
   const handleSave = async () => {
-    if (!form.complainant_id || !form.description) { setError('Complainant and description required'); return }
+    if ((!form.complainant_id && ['ADMIN', 'MANAGER'].includes(user?.role)) || !form.description) { setError('Add the complainant and a description'); return }
     setSaving(true)
     try {
       if (editing) {
@@ -72,7 +65,8 @@ export default function ComplaintsPage() {
       } else {
         const payload = {
           ...form,
-          complaint_id: form.complaint_id || `COMP-${Math.floor(1000 + Math.random() * 9000)}`
+          tenant_id: user?.role === 'TENANT' ? `TEN-${user.username}` : form.complainant_id,
+          complaint_id: form.complaint_id || `COMP-${crypto.randomUUID()}`
         }
         await complaintService.create(payload)
       }
@@ -84,7 +78,7 @@ export default function ComplaintsPage() {
   const ComplaintForm = (
     <div className="space-y-3">
       {error && <p className="text-red-600 text-sm">{error}</p>}
-      <div>
+      {['ADMIN', 'MANAGER'].includes(user?.role) && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Complainant (Tenant)</label>
         <select value={form.complainant_id} onChange={e=>setForm(f=>({...f,complainant_id:e.target.value}))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
@@ -95,54 +89,28 @@ export default function ComplaintsPage() {
             </option>
           ))}
         </select>
-      </div>
-      <div>
-        <label className="block text-xs font-medium text-gray-600 mb-1">Property</label>
-        <select value={form.property_id} onChange={e=>setForm(f=>({...f,property_id:e.target.value}))}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="">Select property…</option>
-          {properties.map(p => (
-            <option key={p.property_id || p.id} value={p.property_id || p.id}>
-              {p.address} ({p.property_id || `PROP-${p.id}`})
-            </option>
-          ))}
-        </select>
-      </div>
-      <div>
+      </div>}
+      {!editing && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Category</label>
         <select value={form.category} onChange={e=>setForm(f=>({...f,category:e.target.value}))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
           {CATEGORIES.map(c=><option key={c} value={c}>{c}</option>)}
         </select>
-      </div>
-      <div>
-        <label className="block text-xs font-medium text-gray-600 mb-1">Risk Level</label>
-        <select value={form.risk_level} onChange={e=>setForm(f=>({...f,risk_level:e.target.value}))}
-          className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="HIGH">HIGH</option>
-          <option value="MEDIUM">MEDIUM</option>
-          <option value="LOW">LOW</option>
-        </select>
-      </div>
-      <div>
+      </div>}
+      {editing && ['ADMIN', 'MANAGER'].includes(user?.role) && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Status</label>
         <select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-          <option value="OPEN">OPEN</option>
-          <option value="UNDER_INVESTIGATION">UNDER_INVESTIGATION</option>
-          <option value="RESOLVED">RESOLVED</option>
-          <option value="DISMISSED">DISMISSED</option>
+          {['Open','Investigating','Resolved','Closed'].map(s=><option key={s}>{s}</option>)}
         </select>
-      </div>
-      <div>
+      </div>}
+      {!editing && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Description</label>
         <textarea value={form.description||''} onChange={e=>setForm(f=>({...f,description:e.target.value}))} rows={4}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none" placeholder="Describe the complaint in detail…"/>
-      </div>
+      </div>}
     </div>
   )
-
-  const byRisk = (lvl) => complaints.filter(c => String(c.risk_level || '').toUpperCase() === lvl).length
 
   return (
     <div className="space-y-6">
@@ -177,26 +145,22 @@ export default function ComplaintsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 text-left">
-                  {['Complaint ID','Complainant','Property','Category','Risk','Status','Description','Actions'].map(h=>(
+                  {['Complaint ID','Complainant','Category','Status','Description', ...(['ADMIN','MANAGER'].includes(user?.role) ? ['Actions'] : [])].map(h=>(
                     <th key={h} className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No complaints found</td></tr>
+                  <tr><td colSpan={['ADMIN','MANAGER'].includes(user?.role) ? 6 : 5} className="px-4 py-8 text-center text-gray-400">No complaints found</td></tr>
                 ) : filtered.map(c => (
                   <tr key={c.id || c.complaint_id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-mono text-xs text-blue-700 font-semibold">{c.complaint_id || `COMP-${c.id}`}</td>
-                    <td className="px-4 py-3 font-medium text-gray-900">{tenantName(c.complainant_id)}</td>
-                    <td className="px-4 py-3 text-gray-600 text-xs max-w-xs truncate">{propAddr(c.property_id)}</td>
+                    <td className="px-4 py-3 font-medium text-gray-900">{tenantName(c.tenant_id)}</td>
                     <td className="px-4 py-3"><span className="text-xs bg-gray-100 text-gray-700 px-2 py-0.5 rounded-full">{c.category}</span></td>
-                    <td className="px-4 py-3"><span className={`text-xs px-2 py-0.5 rounded-full font-medium ${RISK_COLORS[c.risk_level]||'bg-gray-100 text-gray-600'}`}>{c.risk_level}</span></td>
                     <td className="px-4 py-3"><StatusBadge status={c.status}/></td>
                     <td className="px-4 py-3 text-gray-500 text-xs max-w-xs truncate">{c.description}</td>
-                    <td className="px-4 py-3">
-                      <button onClick={()=>{setForm({...c});setError('');setEditing(c)}} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><Edit size={14}/></button>
-                    </td>
+                    {['ADMIN','MANAGER'].includes(user?.role) && <td className="px-4 py-3"><button aria-label="Update complaint status" onClick={()=>{setForm({...c});setError('');setEditing(c)}} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><Edit size={14}/></button></td>}
                   </tr>
                 ))}
               </tbody>

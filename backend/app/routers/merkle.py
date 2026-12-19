@@ -4,9 +4,15 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import BlockchainRecord
+from app.models import User
+from app.auth.security import get_current_user
 from app.merkle.tree import MerkleTree, sha256_hash
 
 router = APIRouter(prefix="/merkle", tags=["Merkle Explorer"])
+
+def require_ledger_access(user: User):
+    if user.role not in {"LANDLORD", "ADMIN", "MANAGER", "AUDITOR"}:
+        raise HTTPException(status_code=403, detail="Merkle audit access is not enabled for this role")
 
 def get_live_tree(db: Session) -> MerkleTree:
     records = db.query(BlockchainRecord).order_by(BlockchainRecord.id.asc()).all()
@@ -36,7 +42,8 @@ class MerkleTamperReq(BaseModel):
     tampered_hash: Optional[str] = None
 
 @router.get("/root")
-def get_merkle_root(db: Session = Depends(get_db)):
+def get_merkle_root(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_ledger_access(user)
     tree = get_live_tree(db)
     return {
         "root": tree.get_root(),
@@ -45,7 +52,8 @@ def get_merkle_root(db: Session = Depends(get_db)):
     }
 
 @router.get("/tree")
-def get_merkle_tree_structure(db: Session = Depends(get_db)):
+def get_merkle_tree_structure(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_ledger_access(user)
     tree = get_live_tree(db)
     records = db.query(BlockchainRecord).order_by(BlockchainRecord.id.asc()).all()
     record_map = {r.record_hash: {"id": r.record_id, "type": r.record_type, "block": r.block_number} for r in records}
@@ -66,7 +74,8 @@ def get_merkle_tree_structure(db: Session = Depends(get_db)):
     return structure
 
 @router.post("/proof")
-def get_merkle_proof(data: MerkleProofReq, db: Session = Depends(get_db)):
+def get_merkle_proof(data: MerkleProofReq, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_ledger_access(user)
     tree = get_live_tree(db)
     target_hash = data.target_hash
 
@@ -92,7 +101,8 @@ def get_merkle_proof(data: MerkleProofReq, db: Session = Depends(get_db)):
     }
 
 @router.post("/verify")
-def verify_merkle_proof(data: MerkleVerifyReq):
+def verify_merkle_proof(data: MerkleVerifyReq, user: User = Depends(get_current_user)):
+    require_ledger_access(user)
     is_valid = MerkleTree.verify_proof(data.leaf_hash, data.proof, data.expected_root)
     return {
         "leaf_hash": data.leaf_hash,
@@ -103,7 +113,8 @@ def verify_merkle_proof(data: MerkleVerifyReq):
     }
 
 @router.post("/simulate-tamper")
-def simulate_merkle_tamper(data: MerkleTamperReq, db: Session = Depends(get_db)):
+def simulate_merkle_tamper(data: MerkleTamperReq, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_ledger_access(user)
     tree = get_live_tree(db)
     record = db.query(BlockchainRecord).filter(BlockchainRecord.record_id == data.record_id).first()
     original_hash = record.record_hash if record else tree.leaf_hashes[0]

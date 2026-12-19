@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # Auth Schemas
 class UserLogin(BaseModel):
@@ -10,7 +10,7 @@ class UserLogin(BaseModel):
 class UserRegister(BaseModel):
     username: str
     email: str
-    password: str
+    password: str = Field(min_length=12, max_length=72)
     full_name: Optional[str] = None
     role: Optional[str] = "TENANT"
 
@@ -42,6 +42,12 @@ class PropertyBase(BaseModel):
     bedrooms: Optional[int] = 1
     bathrooms: Optional[float] = 1.0
     owner_id: Optional[str] = None
+    broker_code: Optional[str] = None
+    deal_value: Optional[float] = None
+    deal_duration: Optional[str] = None
+    listing_type: Optional[str] = "Rent"
+    monthly_rent_price: Optional[float] = None
+    sale_price: Optional[float] = None
     status: Optional[str] = "Active"
 
 class PropertyCreate(PropertyBase):
@@ -56,9 +62,18 @@ class PropertyUpdate(BaseModel):
     bedrooms: Optional[int] = None
     bathrooms: Optional[float] = None
     owner_id: Optional[str] = None
+    broker_code: Optional[str] = None
+    deal_value: Optional[float] = None
+    deal_duration: Optional[str] = None
+    listing_type: Optional[str] = None
+    monthly_rent_price: Optional[float] = None
+    sale_price: Optional[float] = None
     status: Optional[str] = None
 
 class PropertyResponse(PropertyBase):
+    broker_name: Optional[str] = None
+    broker_email: Optional[str] = None
+    broker_phone: Optional[str] = None
     id: int
     created_at: datetime
     updated_at: datetime
@@ -134,6 +149,9 @@ class LeaseBase(BaseModel):
     end_date: str
     monthly_rent: float
     deposit: float
+    broker_code: Optional[str] = None
+    deal_value: Optional[float] = None
+    deal_duration: Optional[str] = None
     status: Optional[str] = "Active"
 
 class LeaseCreate(LeaseBase):
@@ -161,6 +179,7 @@ class ApplicationBase(BaseModel):
     application_id: str
     tenant_id: str
     property_id: str
+    request_type: Optional[str] = "Rent"
     application_date: str
     status: Optional[str] = "Submitted"
     decision_date: Optional[str] = None
@@ -218,6 +237,7 @@ class DocumentResponse(BaseModel):
     ipfs_cid: Optional[str] = None
     storage_type: str
     compliance_status: str
+    property_id: Optional[str] = None
     uploaded_at: datetime
 
     class Config:
@@ -231,9 +251,46 @@ class ViolationClause(BaseModel):
     confidence: float
 
 class ComplianceAnalyzeRequest(BaseModel):
-    text: str
+    text: str = Field(min_length=1, max_length=250_000)
     document_id: Optional[str] = None
     record_id: Optional[str] = None
+    allow_external_llm: bool = False
+
+class LegalSource(BaseModel):
+    source_name: str
+    jurisdiction: str
+    section: str
+    text: str
+    url: str
+    effective_date: Optional[str] = None
+
+class ClauseAnalysis(BaseModel):
+    clause_number: int
+    category: str
+    original_text: str
+    status: str
+    risk_level: str
+    identified_issue: str
+    explanation: str
+    supporting_sources: List[dict] = Field(default_factory=list)
+    recommendation: str
+    confidence: float = Field(ge=0, le=1)
+    requires_human_review: bool
+
+class ComplianceDocumentResult(BaseModel):
+    report_id: str
+    document_id: str
+    document_name: str
+    document_hash: str
+    analysis_timestamp: datetime
+    model_used: str
+    model_version: Optional[str] = None
+    jurisdiction: str
+    total_clauses: int
+    clauses_requiring_review: int
+    clauses: List[ClauseAnalysis]
+    review_status: str
+    disclaimer: str
 
 class ComplianceReportResponse(BaseModel):
     report_id: str

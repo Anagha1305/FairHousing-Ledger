@@ -6,7 +6,7 @@ from app.audit.service import log_audit_event
 
 class PropertyService:
     @staticmethod
-    def get_all(db: Session, search: Optional[str] = None, status: Optional[str] = None) -> List[Property]:
+    def get_all(db: Session, search: Optional[str] = None, status: Optional[str] = None, owner_id: Optional[str] = None) -> List[Property]:
         query = db.query(Property)
         if search:
             s = f"%{search}%"
@@ -18,6 +18,8 @@ class PropertyService:
             )
         if status:
             query = query.filter(Property.status == status)
+        if owner_id:
+            query = query.filter(Property.owner_id == owner_id)
         return query.order_by(Property.created_at.desc()).all()
 
     @staticmethod
@@ -36,6 +38,12 @@ class PropertyService:
             bedrooms=data.bedrooms or 1,
             bathrooms=data.bathrooms or 1.0,
             owner_id=data.owner_id,
+            broker_code=data.broker_code,
+            deal_value=data.deal_value,
+            deal_duration=data.deal_duration,
+            listing_type=data.listing_type or "Rent",
+            monthly_rent_price=data.monthly_rent_price,
+            sale_price=data.sale_price,
             status=data.status or "Active"
         )
         db.add(prop)

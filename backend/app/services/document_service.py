@@ -3,7 +3,7 @@ from typing import List, Optional, Dict, Any
 from sqlalchemy.orm import Session
 from app.models import Document, ComplianceReport
 from app.ipfs.client import ipfs_service
-from app.nlp.analyzer import analyze_housing_text, extract_text_from_file
+from app.nlp.analyzer import analyze_housing_text, extract_text_from_upload
 from app.audit.service import log_audit_event
 from app.blockchain.client import blockchain_service
 
@@ -23,7 +23,8 @@ class DocumentService:
         content: bytes,
         file_type: str = "Lease Agreement",
         uploaded_by: str = "ADMIN",
-        role: str = "ADMIN"
+        role: str = "ADMIN",
+        property_id: Optional[str] = None
     ) -> Dict[str, Any]:
         """
         Executes document lifecycle:
@@ -35,16 +36,17 @@ class DocumentService:
         """
         doc_id = f"DOC-{uuid.uuid4().hex[:8].upper()}"
 
+        # Validate and extract the document before saving it.
+        text = extract_text_from_upload(filename, content)
+        if not text:
+            raise ValueError("No readable text was found. Scanned PDFs need OCR before they can be checked.")
+
         # 1. Storage & Hashing
         record_hash, ipfs_cid, storage_type = ipfs_service.upload_file(filename, content)
 
         # 2. Text Extraction & NLP Analysis
-        try:
-            text = content.decode("utf-8", errors="ignore")
-        except Exception:
-            text = "Binary lease document content."
-
-        nlp_result = analyze_housing_text(text)
+        # File checks use the rules engine without downloading or initializing a transformer.
+        nlp_result = analyze_housing_text(text, use_transformer=False)
 
         compliance_status = "Compliant" if nlp_result["risk"] == "LOW" else "Flagged - Needs Review"
 
@@ -57,7 +59,8 @@ class DocumentService:
             record_hash=record_hash,
             ipfs_cid=ipfs_cid,
             storage_type=storage_type,
-            compliance_status=compliance_status
+            compliance_status=compliance_status,
+            property_id=property_id
         )
         db.add(doc)
 
@@ -66,6 +69,7 @@ class DocumentService:
         report = ComplianceReport(
             report_id=report_id,
             document_id=doc_id,
+            created_by=uploaded_by,
             input_text=text[:2000], # excerpt
             risk_level=nlp_result["risk"],
             violations_json=str(nlp_result["violations"]),

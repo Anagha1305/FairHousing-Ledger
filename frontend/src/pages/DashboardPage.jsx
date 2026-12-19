@@ -5,11 +5,10 @@ import {
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
-  ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend
+  ResponsiveContainer, PieChart, Pie, Cell, Legend
 } from 'recharts';
 import { analyticsService } from '../services/housingServices';
 import { MetricCard, AIReviewDisclaimer } from '../components/MetricCard';
-import { StatusBadge } from '../components/StatusBadge';
 import { Link } from 'react-router-dom';
 
 export const DashboardPage = () => {
@@ -19,6 +18,11 @@ export const DashboardPage = () => {
   const [riskData, setRiskData] = useState([]);
   const [fairnessData, setFairnessData] = useState([]);
   const [loading, setLoading] = useState(true);
+  const applicationOutcomes = appData ? [
+    { status: 'Approved', count: appData.approved || 0 },
+    { status: 'Rejected', count: appData.rejected || 0 },
+    { status: 'Under review', count: appData.underReview || 0 },
+  ] : [];
 
   useEffect(() => {
     const fetchData = async () => {
@@ -59,7 +63,7 @@ export const DashboardPage = () => {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">Governance & Ledger Overview</h1>
           <p className="text-xs text-slate-500 mt-1">
-            Real-time decentralized ledger synchronization, legal compliance screening, and fair housing indicators.
+            Housing operations, preliminary agreement screening, and record-integrity activity.
           </p>
         </div>
         <div className="flex items-center space-x-3">
@@ -96,56 +100,56 @@ export const DashboardPage = () => {
           value={metrics?.totalProperties}
           icon={Building2}
           color="blue"
-          subtitle="Municipal registered units"
+          subtitle="Recorded properties"
         />
         <MetricCard
           title="Active Leases"
           value={metrics?.activeLeases}
           icon={FileText}
           color="emerald"
-          subtitle="Protected with on-chain hash"
+          subtitle="Currently active"
         />
         <MetricCard
           title="Registered Tenants"
           value={metrics?.registeredTenants}
           icon={Users}
           color="teal"
-          subtitle="Verified rental profiles"
+          subtitle="Tenant records"
         />
         <MetricCard
           title="Registered Landlords"
           value={metrics?.registeredLandlords}
           icon={Briefcase}
           color="purple"
-          subtitle="Audited management entities"
+          subtitle="Landlord records"
         />
         <MetricCard
           title="Open Inquiries"
           value={metrics?.openComplaints}
           icon={AlertOctagon}
           color="rose"
-          subtitle="Fair housing allegations"
+          subtitle="Open complaint records"
         />
         <MetricCard
           title="Compliance Flags"
           value={metrics?.complianceViolations}
           icon={ShieldCheck}
           color="amber"
-          subtitle="Clauses requiring legal review"
+          subtitle="High-risk screening reports"
         />
         <MetricCard
           title="Blockchain Height"
-          value={`#${metrics?.blockchainBlocks || 1540}`}
+          value={`#${metrics?.blockchainBlocks ?? 0}`}
           icon={Layers}
           color="blue"
-          subtitle="Tamper-proof ledger blocks"
+          subtitle="Recorded ledger entries"
         />
         <MetricCard
           title="Verified Documents"
           value={metrics?.verifiedDocuments}
           icon={FileCheck2}
           color="emerald"
-          subtitle="SHA-256 + IPFS indexed"
+          subtitle="Uploaded documents"
         />
       </div>
 
@@ -177,21 +181,21 @@ export const DashboardPage = () => {
         <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-2xs">
           <div className="flex items-center justify-between mb-4">
             <div>
-              <h3 className="text-sm font-semibold text-slate-900">Application Approval Rates by Region</h3>
-              <p className="text-[11px] text-slate-500">Regional consistency in housing access</p>
+              <h3 className="text-sm font-semibold text-slate-900">Application Outcomes</h3>
+              <p className="text-[11px] text-slate-500">Counts from recorded decisions; no regional comparison is available</p>
             </div>
-            <span className="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-1 rounded font-medium border border-emerald-100">
-              Avg: {appData?.approvalRate || 85}%
+            <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-1 rounded font-medium">
+              {appData?.total ? `${appData.approvalRate}% approved` : 'No decisions yet'}
             </span>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={appData?.regionalRates || []}>
+              <BarChart data={applicationOutcomes}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                <XAxis dataKey="region" tick={{ fontSize: 11 }} />
-                <YAxis unit="%" tick={{ fontSize: 11 }} domain={[60, 100]} />
+                <XAxis dataKey="status" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} />
                 <Tooltip contentStyle={{ fontSize: '12px', borderRadius: '8px' }} />
-                <Bar dataKey="rate" fill="#0d9488" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#0d9488" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -229,25 +233,25 @@ export const DashboardPage = () => {
           </div>
         </div>
 
-        {/* Chart 4: Landlord Fairness Indicator (Experimental) */}
+        {/* Descriptive counts only; no fairness score is inferred. */}
         <div className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-2xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2">
               <div className="flex items-center space-x-1.5">
-                <h3 className="text-sm font-semibold text-slate-900">Landlord Fairness Analytical Indicator</h3>
+                <h3 className="text-sm font-semibold text-slate-900">Application and complaint counts</h3>
                 <div className="group relative cursor-pointer">
                   <Info className="w-3.5 h-3.5 text-slate-400 hover:text-slate-600" />
                   <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 hidden group-hover:block w-64 p-2 bg-slate-900 text-white text-[10px] rounded-lg shadow-lg z-50 leading-relaxed">
-                    This indicator is an experimental analytical measure derived from available application and complaint data. It is not a legal determination and may be affected by incomplete or biased data.
+                    Counts are descriptive only. They do not establish fair or unfair treatment and should be reviewed with context.
                   </div>
                 </div>
               </div>
               <span className="text-[9px] uppercase tracking-wider font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                Experimental
+                Descriptive
               </span>
             </div>
             <p className="text-[11px] text-slate-500 mb-4">
-              Transparent multi-factor weighting: approval variance, inquiry rate, sample volume.
+              No composite landlord rating is generated from these records.
             </p>
           </div>
 
@@ -257,24 +261,21 @@ export const DashboardPage = () => {
                 <div>
                   <h4 className="text-xs font-semibold text-slate-800">{item.name}</h4>
                   <p className="text-[10px] text-slate-500">
-                    Apps: {item.totalApplications} | Inquiries: {item.complaintsCount} | Consistency: {item.decisionConsistency}
+                    Applications: {item.totalApplications} | Complaints: {item.complaintsCount} | Sample: {item.sampleSize}
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className={`text-base font-bold ${item.experimentalScore >= 80 ? 'text-emerald-600' : 'text-amber-600'}`}>
-                    {item.experimentalScore}%
+                  <span className="text-base font-bold text-slate-700">
+                    {item.approvalRate == null ? '—' : `${item.approvalRate}%`}
                   </span>
-                  <p className="text-[9px] text-slate-400">Index Score</p>
+                  <p className="text-[9px] text-slate-400">Observed rate</p>
                 </div>
               </div>
             ))}
           </div>
 
           <div className="mt-4 pt-3 border-t border-slate-100 text-right">
-            <Link to="/landlords" className="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center space-x-1">
-              <span>View detailed breakdown</span>
-              <ArrowUpRight className="w-3 h-3" />
-            </Link>
+            <span className="text-[10px] text-slate-400">Not a fairness finding or legal conclusion</span>
           </div>
         </div>
       </div>

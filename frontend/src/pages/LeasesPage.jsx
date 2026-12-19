@@ -1,15 +1,20 @@
 import { useState, useEffect } from 'react'
-import { leaseService, tenantService, propertyService } from '../services/housingServices'
+import { leaseService, tenantService, propertyService, brokerService } from '../services/housingServices'
 import StatusBadge from '../components/StatusBadge'
+import RecordActions from '../components/RecordActions'
+import RecordFilesButton from '../components/RecordFilesButton'
 import { Modal, ConfirmDialog } from '../components/Modal'
 import { Plus, Search, Edit, XCircle, RefreshCw, GitCommit } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
 const EMPTY = { tenant_id: '', property_id: '', start_date: '', end_date: '', monthly_rent: '', deposit: '', status: 'Active' }
 
 export default function LeasesPage() {
+  const { user } = useAuth()
   const [leases, setLeases] = useState([])
   const [tenants, setTenants] = useState([])
   const [properties, setProperties] = useState([])
+  const [brokers, setBrokers] = useState([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [showCreate, setShowCreate] = useState(false)
@@ -19,18 +24,25 @@ export default function LeasesPage() {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [blockchainInfo, setBlockchainInfo] = useState(null)
+  const [exitRequests, setExitRequests] = useState([])
 
   const load = async () => {
     setLoading(true)
     try {
-      const [lr, tr, pr] = await Promise.all([
+      const [lr, tr, pr, br] = await Promise.all([
         leaseService.list().catch(() => ({ data: [] })),
         tenantService.list().catch(() => ({ data: [] })),
-        propertyService.list().catch(() => ({ data: [] }))
+        propertyService.list().catch(() => ({ data: [] })),
+        brokerService.list().catch(() => ({ data: [] }))
       ])
       setLeases(lr.data || [])
       setTenants(tr.data || [])
       setProperties(pr.data || [])
+      setBrokers(br.data || [])
+      if (user?.role === 'LANDLORD' || ['ADMIN', 'MANAGER'].includes(user?.role)) {
+        const er = await leaseService.listExitRequests().catch(() => ({ data: [] }))
+        setExitRequests(er.data || [])
+      }
     } catch {
       setLeases([])
     }
@@ -50,6 +62,7 @@ export default function LeasesPage() {
 
   const openCreate = () => { setForm(EMPTY); setError(''); setBlockchainInfo(null); setShowCreate(true) }
   const openEdit = (l) => { setForm({ ...l }); setError(''); setEditing(l) }
+  const reviewExit = async (id, status) => { try { await leaseService.reviewExitRequest(id, status); await load() } catch (e) { setError(e?.response?.data?.detail || 'Could not review request') } }
 
   const handleSave = async () => {
     if (!form.tenant_id || !form.property_id || !form.start_date) {
@@ -128,6 +141,8 @@ export default function LeasesPage() {
           ))}
         </select>
       </div>
+      <div><label className="block text-xs font-medium text-gray-600 mb-1">Broker</label><select value={form.broker_code || ''} onChange={e => setForm(f => ({ ...f, broker_code: e.target.value }))} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm"><option value="">No broker</option>{brokers.map(b => <option key={b.broker_code} value={b.broker_code}>{b.name} ({b.broker_code})</option>)}</select></div>
+      <div className="grid grid-cols-2 gap-3"><label className="text-xs font-medium text-gray-600">Deal value (%)<input type="number" min="0" step="0.1" value={form.deal_value ?? ''} onChange={e => setForm(f => ({ ...f, deal_value: e.target.value ? Number(e.target.value) : null }))} className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" /></label><label className="text-xs font-medium text-gray-600">Deal duration<input value={form.deal_duration || ''} onChange={e => setForm(f => ({ ...f, deal_duration: e.target.value }))} placeholder="e.g. 1 month" className="mt-1 w-full border border-gray-300 rounded-lg px-3 py-2 text-sm" /></label></div>
       {[['start_date', 'Start Date', 'date'], ['end_date', 'End Date', 'date'], ['monthly_rent', 'Monthly Rent ($)', 'number'], ['deposit', 'Deposit ($)', 'number']].map(([k, label, type]) => (
         <div key={k}>
           <label className="block text-xs font-medium text-gray-600 mb-1">{label}</label>
@@ -158,6 +173,7 @@ export default function LeasesPage() {
 
   return (
     <div className="space-y-6">
+      {exitRequests.some(r => r.status === 'Pending') && <section className="rounded-xl border border-amber-200 bg-amber-50 p-5"><h2 className="font-semibold text-gray-900">Tenant move-out requests</h2><div className="mt-3 space-y-2">{exitRequests.filter(r => r.status === 'Pending').map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-white p-4"><div><p className="font-semibold">{tenantName(r.tenant_id)} requests to leave {propAddr(r.property_id)}</p><p className="mt-1 text-xs text-gray-500">Requested date: {r.requested_move_out_date}{r.reason ? ' · ' + r.reason : ''}</p></div><div className="flex gap-2"><button onClick={() => reviewExit(r.id, 'Rejected')} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Decline</button><button onClick={() => reviewExit(r.id, 'Approved')} className="rounded-lg bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Approve move-out</button></div></div>)}</div></section>}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Lease Management</h1>
@@ -165,9 +181,7 @@ export default function LeasesPage() {
         </div>
         <div className="flex gap-3">
           <button onClick={load} className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"><RefreshCw size={18} /></button>
-          <button onClick={openCreate} className="flex items-center gap-2 bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800">
-            <Plus size={16} /> New Lease
-          </button>
+          {user?.role !== 'TENANT' && <button onClick={openCreate} className="flex items-center gap-2 bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800"><Plus size={16} /> New Lease</button>}
         </div>
       </div>
 
@@ -223,8 +237,16 @@ export default function LeasesPage() {
                     <td className="px-4 py-3"><StatusBadge status={l.status} /></td>
                     <td className="px-4 py-3">
                       <div className="flex gap-2">
-                        <button onClick={() => openEdit(l)} className="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit"><Edit size={14} /></button>
-                        {String(l.status).toUpperCase() === 'ACTIVE' && (
+                        <RecordFilesButton type="leases" recordId={l.lease_id}/>
+                        <RecordActions title="Lease record" reference={l.lease_id} fields={[
+                          ['Lease ID', l.lease_id], ['Tenant', tenantName(l.tenant_id)],
+                          ['Landlord ID', l.landlord_id], ['Property', propAddr(l.property_id)],
+                          ['Start date', l.start_date], ['End date', l.end_date],
+                          ['Monthly rent', l.monthly_rent], ['Deposit', l.deposit],
+                          ['Status', l.status], ['Document hash', l.document_hash],
+                        ]}/>
+                        {user?.role !== 'TENANT' && <button onClick={() => openEdit(l)} className="p-1 text-blue-600 hover:bg-blue-50 rounded" title="Edit"><Edit size={14} /></button>}
+                        {user?.role !== 'TENANT' && String(l.status).toUpperCase() === 'ACTIVE' && (
                           <button onClick={() => setTerminating(l)} className="p-1 text-red-500 hover:bg-red-50 rounded" title="Terminate"><XCircle size={14} /></button>
                         )}
                       </div>

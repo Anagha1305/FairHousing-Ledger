@@ -1,10 +1,13 @@
 import { useState, useEffect } from 'react'
 import { applicationService, tenantService, propertyService } from '../services/housingServices'
 import StatusBadge from '../components/StatusBadge'
+import RecordActions from '../components/RecordActions'
+import RecordFilesButton from '../components/RecordFilesButton'
 import { Modal } from '../components/Modal'
 import { Plus, Search, Edit, RefreshCw, CheckCircle, XCircle, Clock } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
 
-const EMPTY = { tenant_id: '', property_id: '', application_date: new Date().toISOString().slice(0,10), status: 'Submitted', decision_reason: '' }
+const EMPTY = { tenant_id: '', property_id: '', request_type: 'Rent', application_date: new Date().toISOString().slice(0,10), status: 'Submitted', decision_reason: '' }
 
 const STATUS_ICONS = {
   SUBMITTED: <Clock size={14} className="text-blue-500"/>,
@@ -15,6 +18,7 @@ const STATUS_ICONS = {
 }
 
 export default function ApplicationsPage() {
+  const { user } = useAuth()
   const [apps, setApps] = useState([])
   const [tenants, setTenants] = useState([])
   const [properties, setProperties] = useState([])
@@ -30,10 +34,11 @@ export default function ApplicationsPage() {
   const load = async () => {
     setLoading(true)
     try {
+      const canManage = ['ADMIN', 'MANAGER', 'AUDITOR'].includes(user?.role)
       const [ar, tr, pr] = await Promise.all([
         applicationService.list().catch(() => ({ data: [] })),
-        tenantService.list().catch(() => ({ data: [] })),
-        propertyService.list().catch(() => ({ data: [] }))
+        (canManage ? tenantService.list() : user?.role === 'TENANT' ? tenantService.getMe().then(r => ({ data: [r.data] })) : Promise.resolve({ data: [] })).catch(() => ({ data: [] })),
+        (canManage || user?.role === 'LANDLORD' ? propertyService.list() : propertyService.marketplace()).catch(() => ({ data: [] }))
       ])
       setApps(ar.data || [])
       setTenants(tr.data || [])
@@ -44,7 +49,7 @@ export default function ApplicationsPage() {
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [user?.role])
 
   const filtered = apps.filter(a => {
     const s = search.toLowerCase()
@@ -78,7 +83,7 @@ export default function ApplicationsPage() {
       } else {
         const payload = {
           ...form,
-          application_id: form.application_id || `APP-${Math.floor(1000 + Math.random() * 9000)}`
+          application_id: form.application_id || `APP-${crypto.randomUUID()}`
         }
         await applicationService.create(payload)
       }
@@ -86,11 +91,18 @@ export default function ApplicationsPage() {
     } catch (e) { setError(e?.response?.data?.detail || 'Save failed') }
     setSaving(false)
   }
+  const canCreate = user?.role === 'TENANT'
+  const canReview = ['LANDLORD', 'ADMIN', 'MANAGER'].includes(user?.role)
+  const canSeeAllTenants = ['ADMIN', 'MANAGER', 'AUDITOR'].includes(user?.role)
+  const withdraw = async (application) => {
+    try { await applicationService.withdraw(application.application_id || application.id); await load() }
+    catch (e) { setError(e?.response?.data?.detail || 'Could not withdraw application') }
+  }
 
   const AppForm = (
     <div className="space-y-3">
       {error && <p className="text-red-600 text-sm">{error}</p>}
-      <div>
+      {canSeeAllTenants && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Tenant</label>
         <select
           value={form.tenant_id}
@@ -103,7 +115,8 @@ export default function ApplicationsPage() {
             </option>
           ))}
         </select>
-      </div>
+      </div>}
+      {canCreate && <div><label className="block text-xs font-medium text-gray-600 mb-1">Request type</label><select value={form.request_type} onChange={e=>setForm(f=>({...f,request_type:e.target.value,property_id:''}))} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm"><option value="Rent">Rent</option><option value="Buy">Buy</option></select></div>}
       <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Property</label>
         <select
@@ -111,7 +124,7 @@ export default function ApplicationsPage() {
           onChange={e=>setForm(f=>({...f,property_id:e.target.value}))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
           <option value="">Select property…</option>
-          {properties.map(p => (
+          {properties.filter(p => canCreate ? (form.request_type === 'Buy' ? p.listing_type === 'Sell' : p.listing_type === 'Rent') : true).map(p => (
             <option key={p.property_id || p.id} value={p.property_id || p.id}>
               {p.address} ({p.property_id || `PROP-${p.id}`})
             </option>
@@ -123,18 +136,18 @@ export default function ApplicationsPage() {
         <input type="date" value={form.application_date||''} onChange={e=>setForm(f=>({...f,application_date:e.target.value}))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"/>
       </div>
-      <div>
+      {canReview && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Status</label>
         <select value={form.status} onChange={e=>setForm(f=>({...f,status:e.target.value}))}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
           {['Submitted','Under Review','Approved','Rejected','Withdrawn'].map(s=><option key={s} value={s}>{s}</option>)}
         </select>
-      </div>
-      <div>
+      </div>}
+      {canReview && <div>
         <label className="block text-xs font-medium text-gray-600 mb-1">Decision Reason</label>
         <textarea value={form.decision_reason||''} onChange={e=>setForm(f=>({...f,decision_reason:e.target.value}))} rows={3}
           className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 resize-none"/>
-      </div>
+      </div>}
     </div>
   )
 
@@ -151,9 +164,9 @@ export default function ApplicationsPage() {
         </div>
         <div className="flex gap-3">
           <button onClick={load} className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg"><RefreshCw size={18}/></button>
-          <button onClick={()=>{setForm(EMPTY);setError('');setShowCreate(true)}} className="flex items-center gap-2 bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800">
-            <Plus size={16}/> New Application
-          </button>
+          {canCreate && <button onClick={()=>{setForm({...EMPTY, tenant_id:`TEN-${user.username}`});setError('');setShowCreate(true)}} className="flex items-center gap-2 bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-800">
+            <Plus size={16}/> Apply for housing
+          </button>}
         </div>
       </div>
 
@@ -187,25 +200,33 @@ export default function ApplicationsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-gray-50 text-left">
-                  {['App ID','Tenant','Property','Date','Status','Decision Reason','Actions'].map(h=>(
+                  {['App ID','Tenant','Property','Request','Date','Status','Decision Reason','Actions'].map(h=>(
                     <th key={h} className="px-4 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wide">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
                 {filtered.length === 0 ? (
-                  <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">No applications found</td></tr>
+                  <tr><td colSpan={8} className="px-4 py-8 text-center text-gray-400">No applications found</td></tr>
                 ) : filtered.map(a => (
                   <tr key={a.id || a.application_id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-mono text-xs text-blue-700 font-semibold">{a.application_id || `APP-${a.id}`}</td>
                     <td className="px-4 py-3 font-medium text-gray-900">{tenantName(a.tenant_id)}</td>
                     <td className="px-4 py-3 text-gray-600 max-w-xs truncate">{propAddr(a.property_id)}</td>
+                    <td className="px-4 py-3"><span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800">{a.request_type || 'Rent'}</span></td>
                     <td className="px-4 py-3 text-gray-600">{String(a.application_date || '—').slice(0,10)}</td>
                     <td className="px-4 py-3"><StatusBadge status={a.status}/></td>
                     <td className="px-4 py-3 text-gray-500 text-xs max-w-xs truncate">{a.decision_reason || '—'}</td>
-                    <td className="px-4 py-3">
-                      <button onClick={()=>{setForm({...a});setError('');setEditing(a)}} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><Edit size={14}/></button>
-                    </td>
+                    <td className="px-4 py-3"><div className="flex items-center gap-1">
+                      <RecordFilesButton type="applications" recordId={a.application_id}/>
+                      <RecordActions title="Housing application" reference={a.application_id} fields={[
+                        ['Application ID', a.application_id], ['Tenant', tenantName(a.tenant_id)],
+                        ['Property', propAddr(a.property_id)], ['Request type', a.request_type || 'Rent'],
+                        ['Application date', a.application_date], ['Status', a.status],
+                        ['Decision date', a.decision_date], ['Decision reason', a.decision_reason],
+                      ]}/>
+                      {canReview ? <button aria-label="Review application" onClick={()=>{setForm({...a});setError('');setEditing(a)}} className="p-1 text-blue-600 hover:bg-blue-50 rounded"><Edit size={14}/></button> : user?.role === 'TENANT' && a.status !== 'Withdrawn' && <button aria-label="Withdraw application" onClick={()=>withdraw(a)} className="p-1 text-gray-500 hover:bg-gray-100 rounded"><XCircle size={14}/></button>}
+                    </div></td>
                   </tr>
                 ))}
               </tbody>

@@ -47,11 +47,11 @@ export default function AuthPage({ register = false }) {
           <div className="auth-orbit auth-orbit-two" />
           <Link to="/" className="relative z-10 inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-white/20"><ArrowLeft size={15} /> Back to FairHousing Ledger</Link>
 
-          <div className="relative z-10 mx-auto my-7 w-40 rounded-2xl bg-white p-2 shadow-[0_18px_50px_rgba(3,35,26,.25)] sm:w-48 lg:absolute lg:left-1/2 lg:top-[38%] lg:my-0 lg:w-[280px] lg:-translate-x-1/2 lg:-translate-y-1/2">
+          <div className="relative z-10 mx-auto my-7 w-40 shrink-0 rounded-2xl bg-white p-2 shadow-[0_18px_50px_rgba(3,35,26,.25)] sm:w-48 lg:my-8 lg:w-[280px]">
             <img src="/fairhousing-ledger-logo.png" alt="FairHousing Ledger — Transparent Housing. Verifiable Records. Fairer Decisions." className="block w-full rounded-xl" />
           </div>
 
-          <div className="relative z-10 mt-auto max-w-xl pt-10">
+          <div className="relative z-10 mt-auto max-w-xl shrink-0 pt-10">
             <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-extrabold tracking-[.18em] text-emerald-100"><ShieldCheck size={14} /> A CLEARER HOUSING EXPERIENCE</div>
             <h1 className="text-4xl font-black leading-[1.04] tracking-[-.045em] sm:text-5xl">{register ? <>Every record opens<br /><span className="text-lime-200">a clearer path.</span></> : <>Welcome back to<br /><span className="text-lime-200">your workspace.</span></>}</h1>
             <p className="mt-5 max-w-md text-sm leading-7 text-emerald-50/80">{register ? 'Create an account to keep your housing records, tasks, and updates together.' : 'Sign in to pick up where you left off and see the records and tasks that matter to you.'}</p>

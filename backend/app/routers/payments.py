@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.security import get_current_active_user
 from app.database import get_db
-from app.models import Lease, RentPayment, User
+from app.models import Lease, RentPayment, User, Landlord
 
 router = APIRouter(prefix="/payments", tags=["Payments"])
 
@@ -17,12 +17,12 @@ def month_due(year: int, month: int, day: int) -> date:
     return date(year, month, min(day, monthrange(year, month)[1]))
 
 
-def create_upcoming_payments(db: Session):
-    """Create the next three rent installments for every active lease."""
+def create_upcoming_payments(db: Session, leases):
+    """Create the next three installments for the supplied authorized leases."""
     today = date.today()
     month_index = today.year * 12 + today.month - 1
-    leases = db.query(Lease).filter(Lease.status.in_(["Active", "Renewed"])).all()
-    existing = {(p.lease_id, p.due_date) for p in db.query(RentPayment).all()}
+    lease_ids = [lease.lease_id for lease in leases]
+    existing = {(p.lease_id, p.due_date) for p in db.query(RentPayment).filter(RentPayment.lease_id.in_(lease_ids)).all()} if lease_ids else set()
     for lease in leases:
         try:
             start = date.fromisoformat(lease.start_date[:10])
@@ -44,8 +44,18 @@ def create_upcoming_payments(db: Session):
 
 @router.get("")
 def list_payments(db: Session = Depends(get_db), current_user: User = Depends(get_current_active_user)):
-    create_upcoming_payments(db)
-    payments = db.query(RentPayment).order_by(RentPayment.due_date.asc()).all()
+    query = db.query(Lease)
+    if current_user.role == "TENANT":
+        query = query.filter(Lease.tenant_id == f"TEN-{current_user.username}")
+    elif current_user.role == "LANDLORD":
+        owner = db.query(Landlord).filter((Landlord.landlord_id == f"LAND-{current_user.username}") | (Landlord.contact == current_user.email)).first()
+        query = query.filter(Lease.landlord_id == (owner.landlord_id if owner else "__no_access__"))
+    elif current_user.role not in {"ADMIN", "MANAGER", "AUDITOR"}:
+        raise HTTPException(status_code=403, detail="Not authorized")
+    leases = query.filter(Lease.status.in_(["Active", "Renewed"])).all()
+    create_upcoming_payments(db, leases)
+    lease_ids = [lease.lease_id for lease in leases]
+    payments = db.query(RentPayment).filter(RentPayment.lease_id.in_(lease_ids)).order_by(RentPayment.due_date.asc()).all() if lease_ids else []
     today = date.today()
     return [{"payment_id": p.payment_id, "lease_id": p.lease_id, "due_date": p.due_date, "amount": p.amount,
              "status": "Overdue" if p.status == "Pending" and p.due_date < today.isoformat() else p.status,
@@ -63,6 +73,13 @@ def update_payment(payment_id: str, payload: PaymentStatusUpdate, db: Session = 
     payment = db.query(RentPayment).filter(RentPayment.payment_id == payment_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Payment not found")
+    lease = db.query(Lease).filter(Lease.lease_id == payment.lease_id).first()
+    if current_user.role == "TENANT" and (not lease or lease.tenant_id != f"TEN-{current_user.username}"):
+        raise HTTPException(status_code=404, detail="Payment not found")
+    if current_user.role == "LANDLORD":
+        owner = db.query(Landlord).filter((Landlord.landlord_id == f"LAND-{current_user.username}") | (Landlord.contact == current_user.email)).first()
+        if not lease or not owner or lease.landlord_id != owner.landlord_id:
+            raise HTTPException(status_code=404, detail="Payment not found")
     if payload.status not in {"Paid", "Pending"}:
         raise HTTPException(status_code=400, detail="Status must be Paid or Pending")
     payment.status = payload.status

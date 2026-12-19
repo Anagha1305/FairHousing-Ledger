@@ -6,6 +6,8 @@ from app.database import get_db
 from app.models import BlockchainRecord
 from app.schemas import BlockchainRecordResponse
 from app.blockchain.client import blockchain_service, calculate_record_hash
+from app.auth.security import get_current_user
+from app.models import User
 
 router = APIRouter(prefix="/blockchain", tags=["Blockchain Explorer"])
 
@@ -19,22 +21,26 @@ class TamperSimulateRequest(BaseModel):
     tampered_value: Any
 
 @router.get("/records", response_model=List[BlockchainRecordResponse])
-def get_blockchain_records(db: Session = Depends(get_db)):
+def get_blockchain_records(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_staff(user)
     return db.query(BlockchainRecord).order_by(BlockchainRecord.block_number.desc()).all()
 
 @router.get("/records/{record_id}", response_model=BlockchainRecordResponse)
-def get_record(record_id: str, db: Session = Depends(get_db)):
+def get_record(record_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_staff(user)
     record = db.query(BlockchainRecord).filter(BlockchainRecord.record_id == record_id).first()
     if not record:
         raise HTTPException(status_code=404, detail="Blockchain record not found")
     return record
 
 @router.post("/verify")
-def verify_record(data: VerifyRequest, db: Session = Depends(get_db)):
+def verify_record(data: VerifyRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_staff(user)
     return blockchain_service.verify_record_integrity(db, data.record_id, data.candidate_data)
 
 @router.post("/simulate-tampering")
-def simulate_tampering(data: TamperSimulateRequest, db: Session = Depends(get_db)):
+def simulate_tampering(data: TamperSimulateRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    require_staff(user)
     """
     Educational Tamper Detection Simulation:
     Demonstrates the mathematical certainty of immutable blockchain hashing.
@@ -74,3 +80,7 @@ def simulate_tampering(data: TamperSimulateRequest, db: Session = Depends(get_db
             "Because the on-chain ledger is append-only and cryptographically sealed, unauthorized modifications are immediately detected."
         )
     }
+
+def require_staff(user: User):
+    if user.role not in {"ADMIN", "MANAGER", "AUDITOR"}:
+        raise HTTPException(status_code=403, detail="Ledger explorer access is limited to staff")

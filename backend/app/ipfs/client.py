@@ -2,7 +2,8 @@ import os
 import hashlib
 import requests
 import logging
-from typing import Tuple
+from typing import Optional, Tuple
+from pathlib import Path
 from app.config import settings
 
 logger = logging.getLogger("fairhousing.ipfs")
@@ -37,7 +38,7 @@ class IPFSService:
         record_hash = hashlib.sha256(content).hexdigest()
 
         # 2. Check if Pinata credentials exist
-        if self.pinata_key and self.pinata_secret:
+        if settings.ALLOW_PUBLIC_IPFS_UPLOADS and self.pinata_key and self.pinata_secret:
             try:
                 url = "https://api.pinata.cloud/pinning/pinFileToIPFS"
                 headers = {
@@ -54,7 +55,7 @@ class IPFSService:
                 logger.warning(f"Pinata IPFS upload failed ({e}). Falling back to local storage.")
 
         # 3. Local Development Storage Fallback
-        safe_name = f"{record_hash[:12]}_{filename}"
+        safe_name = f"{record_hash[:12]}_{Path(filename).name}"
         dest_path = os.path.join(self.upload_dir, safe_name)
         with open(dest_path, "wb") as f:
             f.write(content)
@@ -65,7 +66,7 @@ class IPFSService:
 
     def get_file(self, filename: str) -> Optional[bytes]:
         """Retrieves stored file bytes from local storage."""
-        dest_path = os.path.join(self.upload_dir, filename)
+        dest_path = os.path.join(self.upload_dir, os.path.basename(filename))
         if os.path.exists(dest_path):
             with open(dest_path, "rb") as f:
                 return f.read()

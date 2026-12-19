@@ -19,8 +19,7 @@ class AnalyticsService:
         open_complaints = db.query(Complaint).filter(Complaint.status.in_(["Open", "Investigating"])).count()
         compliance_violations = db.query(ComplianceReport).filter(ComplianceReport.risk_level.in_(["HIGH", "CRITICAL"])).count()
         blockchain_blocks = db.query(BlockchainRecord).count()
-        # If no records in db yet, base block count
-        display_blocks = 1540 + blockchain_blocks
+        display_blocks = blockchain_blocks
         verified_documents = db.query(Document).count()
 
         return {
@@ -42,13 +41,17 @@ class AnalyticsService:
         categories_data = [{"category": c[0], "count": c[1]} for c in cats]
 
         # Monthly trends
-        monthly_map = {"Jan": 10, "Feb": 18, "Mar": 26, "Apr": 40, "May": 28, "Jun": 34}
-        # Add actual count of complaints
-        actual_count = db.query(Complaint).count()
-        if actual_count > 0:
-            monthly_map["Current"] = actual_count
-
-        trends = [{"month": k, "complaints": v} for k, v in monthly_map.items()]
+        current = datetime.utcnow()
+        month_index = current.year * 12 + current.month - 6
+        start_year, start_month = month_index // 12, month_index % 12 + 1
+        start = datetime(start_year, start_month, 1)
+        rows = db.query(func.extract("year", Complaint.created_at), func.extract("month", Complaint.created_at), func.count(Complaint.id)).filter(
+            Complaint.created_at >= start
+        ).group_by(
+            func.extract("year", Complaint.created_at), func.extract("month", Complaint.created_at)
+        ).all()
+        monthly_map = {f"{int(year):04d}-{int(month):02d}": int(count) for year, month, count in rows if year and month}
+        trends = [{"month": k, "complaints": v} for k, v in sorted(monthly_map.items())]
         return {"trends": trends, "byCategory": categories_data}
 
     @staticmethod
@@ -60,20 +63,14 @@ class AnalyticsService:
 
         approval_rate = round((approved / total * 100), 1) if total > 0 else 0.0
 
-        regional = [
-            {"region": "North", "rate": 88},
-            {"region": "South", "rate": 84},
-            {"region": "East", "rate": 79},
-            {"region": "West", "rate": 91}
-        ]
-
         return {
             "total": total,
             "approved": approved,
             "rejected": rejected,
             "underReview": under_review,
             "approvalRate": approval_rate,
-            "regionalRates": regional
+            "regionalRates": [],
+            "regionalRatesNote": "Regional outcomes are not reported because the current records do not support a reliable geographic comparison."
         }
 
     @staticmethod
@@ -83,10 +80,6 @@ class AnalyticsService:
         for level, count in reports:
             if level in risk_map:
                 risk_map[level] = count
-
-        # If zero reports in db, provide baseline from reference clauses
-        if sum(risk_map.values()) == 0:
-            risk_map = {"LOW": 4, "MEDIUM": 2, "HIGH": 5, "CRITICAL": 3}
 
         return [
             {"risk": "LOW", "count": risk_map["LOW"], "color": "#10B981"},
@@ -113,29 +106,19 @@ class AnalyticsService:
             approved_apps = db.query(Application).filter(Application.property_id.in_(props), Application.status == "Approved").count() if props else 0
             complaints_count = db.query(Complaint).filter(Complaint.landlord_id == land.landlord_id).count()
 
-            # Transparent formula:
-            # Baseline = 100
-            # Deduct 12 points per active complaint
-            # Normalize approval variance from median (80%)
-            app_rate = (approved_apps / total_apps * 100) if total_apps > 0 else 85.0
-            penalty_complaints = min(40, complaints_count * 12)
-            consistency_factor = 95 - penalty_complaints
-
-            fairness_score = max(45, min(98, round(consistency_factor)))
+            app_rate = round(approved_apps / total_apps * 100, 1) if total_apps > 0 else None
 
             results.append({
                 "landlordId": land.landlord_id,
                 "name": land.name,
-                "experimentalScore": fairness_score,
                 "rating": land.rating,
                 "totalProperties": land.total_properties,
                 "totalApplications": total_apps,
                 "approvalRate": round(app_rate, 1),
                 "complaintsCount": complaints_count,
                 "sampleSize": total_apps + complaints_count,
-                "decisionConsistency": "High" if fairness_score >= 80 else ("Moderate" if fairness_score >= 65 else "Low"),
                 "status": land.status,
-                "disclaimer": "Experimental analytical indicator. Not a legal finding."
+                "disclaimer": "Raw counts only. No fairness score is calculated because this data lacks the context and safeguards needed for a reliable comparison."
             })
 
         return results

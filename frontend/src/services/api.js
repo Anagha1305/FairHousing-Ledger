@@ -22,11 +22,9 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      // Don't auto-redirect on optional routes, but clear token if invalid
-      if (window.location.pathname !== '/login' && window.location.pathname !== '/register') {
-        // localStorage.removeItem('token');
-      }
+    if (error.response?.status === 401 && !['/login', '/register'].includes(window.location.pathname)) {
+      try { window.localStorage.removeItem('token') } catch { /* Storage may be unavailable. */ }
+      window.dispatchEvent(new Event('fairhousing:session-expired'))
     }
     return Promise.reject(error);
   }
