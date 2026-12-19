@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { ArrowLeft, ArrowRight, Eye, EyeOff, FileCheck2, ShieldCheck } from 'lucide-react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
+import { formatApiError } from '../utils/formatApiError'
 import ThemeToggle from '../components/ThemeToggle'
 
 export default function AuthPage({ register = false }) {
@@ -30,7 +31,7 @@ export default function AuthPage({ register = false }) {
       else await login({ username: form.username, password: form.password })
       navigate(location.state?.from?.pathname || '/dashboard', { replace: true })
     } catch (e) {
-      setError(e.response?.data?.detail || 'We could not complete that request. Check your details and try again.')
+      setError(formatApiError(e.response?.data?.detail, 'We could not complete that request. Check your details and try again.'))
     } finally {
       setSaving(false)
     }
